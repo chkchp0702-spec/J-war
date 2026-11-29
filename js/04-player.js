@@ -93,7 +93,7 @@ function updatePlayer(dt){ if(!P) return; if(P.inv>0) P.inv-=dt; if(P.slowT>0) P
   if(P.alive){
     let mx=I.mx, mz=I.mz; const K=I.keys; if(K.KeyW||K.ArrowUp) mz+=1; if(K.KeyS||K.ArrowDown) mz-=1; if(K.KeyD||K.ArrowRight) mx+=1; if(K.KeyA||K.ArrowLeft) mx-=1;
     const l=Math.hypot(mx,mz); if(l>1){ mx/=l; mz/=l; } if(frozen){ mx=mz=0; I.jumpQ=I.dashQ=I.slideQ=false; }
-    if(P.dance){ if(l>.35||I.fire||I.jumpQ||I.dashQ||I.slideQ) P.dance=null; else mx=mz=0; }   /* 움직이거나 쏘면 춤을 멈춤 */
+    if(P.dance){ if(M.phase!=="cele"&&(l>.35||I.fire||I.jumpQ||I.dashQ||I.slideQ)) P.dance=null; else mx=mz=0; }   /* 움직이거나 쏘면 춤을 멈춤 */
     if(I.ax||I.ay){ const zf=zoomK(), ax=Math.sign(I.ax)*Math.pow(Math.abs(I.ax),1.6), ay=Math.sign(I.ay)*Math.pow(Math.abs(I.ay),1.6); P.yaw-=ax*3.9*G.set.sens*zf*dt; P.pitch=clamp(P.pitch-ay*2.3*G.set.sens*zf*dt,-1.45,1.45); I.lookT=performance.now(); }
     const s=Math.sin(P.yaw), c=Math.cos(P.yaw), zoomed=scoped(), sp=P.speed*(P.pwS>0?1.35:1)*(P.slowT>0?.55:1)*(zoomed?.5:I.zoom?.8:1)*(P.supT>0?1.25:1);
     const wx=(c*mx-s*mz)*sp, wz=(-s*mx-c*mz)*sp, hs=Math.hypot(P.vel.x,P.vel.z);
@@ -148,7 +148,7 @@ function buildVM(key){ const g=VM.g; while(g.children.length) g.remove(g.childre
   mk(.085,.09,.1,skin,0,-.15,-.06); const s1=mk(.11,.11,.36,slv,.03,-.2,.13); s1.rotation.x=-.25;                                    /* 오른손 · 소매 */
   if(long){ mk(.08,.07,.1,skin,-.01,-fat*.95,-L*.62); const s2=mk(.1,.1,.4,slv,-.13,-.16,-L*.62+.2); s2.rotation.y=.62; s2.rotation.x=-.2; }   /* 왼손 받침 */
   VM.fl=new THREE.Mesh(new THREE.OctahedronGeometry(.09),new THREE.MeshBasicMaterial({color:0xfff59d,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false})); VM.fl.position.set(0,0,-L-(key==="pistol"?.16:.3)); VM.fl.visible=false; g.add(VM.fl); VM.len=L; g.scale.setScalar(.6); }
-function updateVM(dt){ const g=VM.g; if(!P){ g.visible=false; return; } g.visible=P.alive&&!scoped()&&!P.dance&&M.active; if(VM.rbm) VM.rbm.color.setHSL((performance.now()/700)%1,.9,.55); if(VM.cor){ const h=(performance.now()/700)%1; VM.cor.material.color.setHSL((h+.5)%1,1,.7); VM.cor.material.opacity=.55+.35*Math.abs(Math.sin(performance.now()/120))+(VM.flash>0?.3:0); }
+function updateVM(dt){ const g=VM.g; if(!P){ g.visible=false; return; } g.visible=P.alive&&!scoped()&&!P.dance&&M.active&&!WOW.intro&&!WOW.cele; if(VM.rbm) VM.rbm.color.setHSL((performance.now()/700)%1,.9,.55); if(VM.cor){ const h=(performance.now()/700)%1; VM.cor.material.color.setHSL((h+.5)%1,1,.7); VM.cor.material.opacity=.55+.35*Math.abs(Math.sin(performance.now()/120))+(VM.flash>0?.3:0); }
   if(VM.kick>0) VM.kick=Math.max(0,VM.kick-dt*9); VM.swx*=Math.exp(-10*dt); VM.swy*=Math.exp(-10*dt);
   const b=Math.sin(P.bob)*.012, b2=Math.abs(Math.cos(P.bob))*.012; let rx=VM.kick*.13, y=-.165-b2, z=-.36+VM.kick*.06;
   if(P.swT>0) y-=P.swT*1.2; if(P.relT>0){ const k=Math.sin(Math.PI*(1-P.relT/P.relFull)); y-=k*.16; rx-=k*.9; }

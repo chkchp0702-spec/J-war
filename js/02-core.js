@@ -8,7 +8,7 @@ const V3 = (x,y,z) => new THREE.Vector3(x||0,y||0,z||0);
 /* ---------- 저장 ---------- */
 const SAVE_KEY = "jwar-save-1";
 function defSave(){ return {sv:12,name:"",keys:0,xp:0,rw:0,own:{pistol:1,rifle:1},eq:["rifle","pistol"],dn:{},rec:{w:0,l:0,cur:0,best:0,m:{}},hist:[],
-  best:{kills:0},stat:{k:0,hs:0,win:0,games:0},wk:{},day:"",dayc:{},mis:[],set:{sens:1,scope:1,auto:TOUCH?1:0,assist:TOUCH?1:0,pad:TOUCH?1:0,snd:1,gfx:1,diff:1},id:Math.random().toString(36).slice(2,10),seenVer:0}; }
+  best:{kills:0},stat:{k:0,hs:0,win:0,games:0},wk:{},day:"",dayc:{},mis:[],set:{sens:1,scope:1,auto:TOUCH?1:0,assist:TOUCH?1:0,pad:TOUCH?1:0,snd:1,mus:1,gfx:1,diff:1},id:Math.random().toString(36).slice(2,10),seenVer:0}; }
 let G = defSave();
 try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null"); if(s){ const d=defSave(), old=(s.sv||0)<12; G=Object.assign(d,s); G.set=Object.assign(defSave().set,s.set||{}); G.best=Object.assign({kills:0},s.best||{}); G.stat=Object.assign({k:0,hs:0,win:0,games:0},s.stat||{}); G.rec=Object.assign(defSave().rec,s.rec||{}); G.rec.m=G.rec.m||{};
     if(old){ /* v12: 코인 → 열쇠, 옛 총 정리, 등급은 브론즈부터 */
@@ -103,13 +103,17 @@ const W = {key:"",boxes:[],pads:[],S:24,grav:24,grid:null,gn:0,spin:[]};
 function addBox(x,y,z,w,h,d,col){ W.boxes.push({x0:x-w/2,x1:x+w/2,y0:y,y1:y+h,z0:z-d/2,z1:z+d/2});
   const geo=new THREE.BoxGeometry(w,h,d), uv=geo.attributes.uv, R=v=>Math.max(1,Math.round(v/2)), fu=[R(d),R(d),R(w),R(w),R(w),R(w)], fv=[R(h),R(h),R(d),R(d),R(h),R(h)];
   for(let i=0;i<24;i++){ const f=i>>2; uv.setXY(i,uv.getX(i)*fu[f],uv.getY(i)*fv[f]); }
-  const me=new THREE.Mesh(geo,mat(col,1,MAPS[W.key].dark?.16:0)); me.position.set(x,y+h/2,z); me.castShadow=me.receiveShadow=true; me.userData.own=2; worldG.add(me);
+  const me=new THREE.Mesh(geo,mat(col,1,MAPS[W.key].dark?(MAPS[W.key].glow||.16):0)); me.position.set(x,y+h/2,z); me.castShadow=me.receiveShadow=true; me.userData.own=2; worldG.add(me);
   if(G.set.gfx>0) me.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),EDGEM)); }
+/* 빛기둥(v20): 점프대 · 강화 아이템 위에 서는 은은한 빛 */
+let PILG; const PILM = {};
+function pillarGeo(){ return PILG||(PILG=new THREE.CylinderGeometry(.8,.8,3.3,16,1,true)); }
+function pillarMat(c){ return PILM[c]||(PILM[c]=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.14,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false})); }
 function addPad(x,z,p){ const g=new THREE.Group(); g.position.set(x,0,z);
   const a=new THREE.Mesh(new THREE.CylinderGeometry(1,1.1,.1,20),matB(0x263238)); a.position.y=.05;
   const b=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,.06,20),matB(0xffea00)); b.position.y=.12;
   const r=new THREE.Mesh(new THREE.TorusGeometry(.8,.06,6,20),matB(0xffffff)); r.rotation.x=Math.PI/2; r.position.y=.3;
-  g.add(a,b,r); worldG.add(g); W.pads.push({x,z,p,ring:r}); }
+  g.add(a,b,r); if(G.set.gfx>0){ const pl=new THREE.Mesh(pillarGeo(),pillarMat(0xffea00)); pl.position.y=1.75; g.add(pl); } worldG.add(g); W.pads.push({x,z,p,ring:r}); }
 function buildMap(key){ const m=MAPS[key]; W.key=key;
   while(worldG.children.length){ const c=worldG.children.pop(); if(c.userData.own===1){ c.geometry.dispose(); if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===2){ c.geometry.dispose(); c.children.forEach(k=>k.geometry&&k.geometry.dispose()); } }
   W.boxes=[]; W.pads=[]; W.spin=[]; W.S=m.S; W.grav=m.grav;
@@ -123,7 +127,7 @@ function buildMap(key){ const m=MAPS[key]; W.key=key;
   buildProps(m);
   addBox(0,0,S+.5,2*S+2,7,1,m.wall); addBox(0,0,-S-.5,2*S+2,7,1,m.wall); addBox(S+.5,0,0,1,7,2*S,m.wall); addBox(-S-.5,0,0,1,7,2*S,m.wall);
   { const ac=matB(m.dark?0x00e5ff:0xffffff), ac2=matB(m.dark?0xff4081:0xffc107); [[0,S-.04,2*S,.06],[0,-S+.04,2*S,.06],[S-.04,0,.06,2*S],[-S+.04,0,.06,2*S]].forEach(p=>{ const a=new THREE.Mesh(UNIT,ac); a.scale.set(p[2],.22,p[3]); a.position.set(p[0],3.2,p[1]); const b=new THREE.Mesh(UNIT,ac2); b.scale.set(p[2],.5,p[3]); b.position.set(p[0],.25,p[1]); worldG.add(a,b); }); }
-  buildGrid(); buildDeco(m); }
+  buildGrid(); buildDeco(m); WOW.deco(m); }
 /* 맵 소품(v9): 벽 가까운 정해진 자리에만 세운다 — 친구와 대결에서도 모두 같은 곳. 부딪히고 뒤에 숨을 수 있다 */
 let PG;
 const PROPS = {
@@ -279,7 +283,7 @@ function updateFX(dt,time){
   for(const c of W.spin){ c.position.x+=dt*1.2; if(c.position.x>110) c.position.x=-110; }
   if(ML.intensity>0) ML.intensity=Math.max(0,ML.intensity-dt*16);
   if(FX.shake>0) FX.shake=Math.max(0,FX.shake-dt*2.5); }
-function clearFX(){ for(const t of FX.tr){ t.t=0; t.m.visible=false; } for(const b of FX.lz){ b.t=0; b.ms.forEach(m=>m.visible=false); } for(const f of FX.lf){ f.t=0; f.m.visible=false; } for(const p of FX.pt){ p.t=0; p.m.visible=false; } for(const f of FX.fl){ f.t=0; f.el.style.display="none"; } for(const e of FX.ex){ fxG.remove(e.m); } FX.ex.length=0; for(const k of FX.mk){ k.t=0; k.m.visible=false; } FX.shake=0; }
+function clearFX(){ for(const t of FX.tr){ t.t=0; t.m.visible=false; } for(const b of FX.lz){ b.t=0; b.ms.forEach(m=>m.visible=false); } for(const f of FX.lf){ f.t=0; f.m.visible=false; } for(const p of FX.pt){ p.t=0; p.m.visible=false; } for(const f of FX.fl){ f.t=0; f.el.style.display="none"; } for(const e of FX.ex){ fxG.remove(e.m); } FX.ex.length=0; for(const k of FX.mk){ k.t=0; k.m.visible=false; } FX.shake=0; WOW.clear(); }
 
 let toastT=null;
 function toast(msg,sec){ const t=$("toast"); t.textContent=msg; t.classList.add("s"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("s"),(sec||2.2)*1000); }

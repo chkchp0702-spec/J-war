@@ -44,8 +44,11 @@ function hostile(a,b){ return a!==b && a.team!==b.team; }
 function eyeOf(a,out){ return out.set(a.pos.x,a.pos.y+1.52*a.scale,a.pos.z); }
 function dirFrom(yaw,pitch,out){ const cp=Math.cos(pitch); return out.set(-Math.sin(yaw)*cp,Math.sin(pitch),-Math.cos(yaw)*cp); }
 
-function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; const k=1-a.deadT/.6; v.g.visible=true; v.g.rotation.x=Math.min(1.5,k*2.4); v.g.position.y=a.pos.y-Math.max(0,k-.7)*2.5; v.label.visible=v.bar.visible=v.fill.visible=false; } else v.g.visible=false; return; }
-  v.g.visible=!(a.inv>0&&Math.floor(a.inv*10)%2===0); v.label.visible=true; v.g.rotation.x=0; v.g.scale.y=a.scale*(a.hsc||1);
+function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false;
+      if(a.fl){ const f=a.fl; f.y-=20*dt; v.g.position.x+=f.x*dt; v.g.position.z+=f.z*dt; v.g.position.y=Math.max(a.pos.y,v.g.position.y+f.y*dt); v.g.rotation.x-=dt*11; v.g.rotation.z+=dt*6*f.s; v.g.scale.setScalar(a.scale*clamp(a.deadT/.3,.25,1));   /* v20: 뒤로 붕 날아가다 별가루로 펑 */
+        if(a.deadT<=0){ _fp.copy(v.g.position); _fp.y+=.8; WOW.poof(_fp,a.col||0xffffff); a.fl=null; v.g.visible=false; } }
+      else { const k=1-a.deadT/.6; v.g.rotation.x=Math.min(1.5,k*2.4); v.g.position.y=a.pos.y-Math.max(0,k-.7)*2.5; } } else v.g.visible=false; return; }
+  v.g.visible=!(a.inv>0&&Math.floor(a.inv*10)%2===0); v.label.visible=true; v.g.rotation.x=0; v.g.scale.x=v.g.scale.z=a.scale; v.g.scale.y=a.scale*(a.hsc||1);
   v.g.position.copy(a.pos); v.g.rotation.y=a.yaw; const sp=Math.hypot(a.vel.x,a.vel.z); a.walk+=dt*sp*2.3; const run=Math.min(1,sp/4), sw=Math.sin(a.walk)*run*.8;
   if(a.kick>0) a.kick=Math.max(0,a.kick-dt*7);
   if(!a.dance&&v.dz){ v.dz=0; v.armR.rotation.z=0; v.armL.rotation.y=v.armR.rotation.y=0; v.legL.rotation.z=v.legR.rotation.z=0; v.headG.rotation.y=v.headG.rotation.z=0; v.g.rotation.z=0; if(v.gun) v.gun.visible=true; }
@@ -129,7 +132,7 @@ function kill(t,by,info){ t.alive=false; t.hp=0; t.deadT=.6; t.deaths++; t.strea
   burst(_fp,t.col||0xffffff,16,7,.24,.9,14); burst(_fp,0xffd740,8,5,.14,.7,8);
   if(by&&by!==t){ by.kills++; by.streak++; }
   if(by===P){ SFX.kill(); SFX.thump(); hitStop(.07); FX.shake=Math.max(FX.shake,.28); UI.hitmark("k"); _fp.y+=1.2; floatText(_fp,info&&info.head?"헤드샷 아웃!":"아웃!",info&&info.head?"#ffd740":"#ff8a80",24,1.1); }
-  M.onKill(t,by,info||{}); }
+  WOW.onOut(t,by,info||{}); M.onKill(t,by,info||{}); }
 
 /* ---------- 사격 ---------- */
 const _d = V3(), _e = V3(), _m = V3(), _o2 = V3(), _rb = new THREE.Color();
@@ -141,14 +144,14 @@ function volAt(pos){ if(!P) return 0; return clamp(1-P.pos.distanceTo(pos)/50,0,
 /* o: 눈 위치, dir: 겨눈 방향. opt.sm 퍼짐 배율, opt.visual 보여 주기만(온라인 상대 총알) */
 function shoot(a,wkey,o,dir,opt){ opt=opt||{}; const w=WEAPONS[wkey]; a.kick=1; SFX.shoot(wkey,a===P?1:volAt(a.pos)); muzzleOf(a,_m);
   if(w.proj){ spawnProj(a,wkey,_m.clone(),dir.clone(),opt.visual,opt.dm); return; }
-  const n=w.pel||1, mag=a===P?(TOUCH?1.3:1.1):1;
+  const n=w.pel||1, mag=a===P?(TOUCH?1.3:1.1):1; if(a!==P) glow(_m,w.col,wkey==='sniper'?2:1.2,.07);
   if(w.rfl!=null){ laserShot(a,wkey,o,dir,opt,mag); return; }
   for(let i=0;i<n;i++){ _d.copy(dir); const sp=w.spread*(opt.sm||1); if(sp>0){ _d.x+=rnd(-sp,sp); _d.y+=rnd(-sp,sp)*.8; _d.z+=rnd(-sp,sp); _d.normalize(); }
     let t=rayWorld(o,_d,w.range), hit=null, head=false;
     for(const b of ACT){ if(!b.alive||!hostile(a,b)) continue; const r=rayActor(o,_d,b,mag); if(r&&r.t<t){ t=r.t; hit=b; head=r.head; } }
     _e.copy(o).addScaledVector(_d,t); tracer(_m,_e,w.rb?_rb.setHSL((performance.now()/500+a.pos.x*.1)%1,1,.58).getHex():w.col,opt.tw||(w.beam?.07:(wkey==="sniper"?.09:.035)),w.beam?.07:(opt.tw?.18:.1));
     if(hit){ if(!opt.visual){ let dmg=w.dmg*(a.dmgMul||1)*(opt.dm||1); if(w.pel) dmg*=clamp(1.3-t/w.range,.35,1); if(head) dmg*=HEAD_MUL*(a.headMul||1); damage(hit,dmg,a,{head,w:wkey,slow:w.slow}); }
-      burst(_e,head?0xffd740:0xffffff,3,3,.08,.3); if(w.slow) burst(_e,0x80deea,2,2,.1,.4,2); }
+      burst(_e,head?0xffd740:0xffffff,3,3,.08,.3); glow(_e,head?0xffd740:0xffffff,head?1.7:1,.1); if(w.slow) burst(_e,0x80deea,2,2,.1,.4,2); }
     else if(t<w.range) wallHit(_e,_d,w.col,wkey==="sniper"||opt.tw>.1); }
   if(a===P&&!w.beam&&G.set.gfx>0){ const s=Math.sin(a.yaw), c=Math.cos(a.yaw); _d.set(c,.9,-s); _e.copy(_m).addScaledVector(dir,.25); burst(_e,0xe0a82e,1,2.4,.035,.7,13,_d); } }
 /* 무지개 레이저: 벽 · 바닥 · 천장에 맞으면 거울처럼 반사 (최대 w.rfl번, 꺾인 길이까지 합쳐 w.range). 반사로 맞히면 「반사 명중!」 */
@@ -163,7 +166,7 @@ function laserShot(a,wkey,o,dir,opt,mag){ const w=WEAPONS[wkey]; let left=w.rang
     laserBeam(_ls,_e,hue,seg?.05:.038,seg?.24:.2);
     if(G.set.gfx>0&&t>3){ for(let k=0;k<2;k++){ _o2.copy(_lo).addScaledVector(_ld,rnd(1,t)); _rb.setHSL((hue+rnd(-.1,.1)+1)%1,1,.7); burst(_o2,_rb.getHex(),1,.8,.05,.35,-.5); } }   /* 빛줄기 따라 반짝이 */
     if(hit){ done.push(hit); laserFlare(_e,hue,1);
-      if(!opt.visual){ let dmg=w.dmg*(a.dmgMul||1)*(opt.dm||1); if(head) dmg*=HEAD_MUL*(a.headMul||1); damage(hit,dmg,a,{head,w:wkey});
+      if(!opt.visual){ let dmg=w.dmg*(a.dmgMul||1)*(opt.dm||1); if(head) dmg*=HEAD_MUL*(a.headMul||1); damage(hit,dmg,a,{head,w:wkey,rf:seg});
         if(seg&&a===P){ _o2.copy(_e); _o2.y+=.9; floatText(_o2,seg>1?"반사 "+seg+"번 명중!":"반사 명중!","#80d8ff",20,.9); } }
       break; }
     if(t>=left-.01) break;
@@ -176,7 +179,7 @@ function spawnProj(a,wkey,pos,dir,visual,dm){ const w=WEAPONS[wkey]; const m=new
 /* 통통총: 부딪힌 면을 찾아 튕김 (바닥 → 옆벽 → 위아래 순서로 시험) */
 function bounceDir(p){ const d=p.dir; if(p.pos.y<.12&&d.y<0){ d.y=-d.y; return; }
   for(const ax of ["x","z","y"]){ d[ax]=-d[ax]; if(rayWorld(p.pos,d,.4)>=.4) return; d[ax]=-d[ax]; } d.negate(); }
-function explode(p,pt){ const w=WEAPONS[p.wkey]; boomFx(pt,w.splash); SFX.boom(P?clamp(1.1-P.pos.distanceTo(pt)/45,0,1):0);
+function explode(p,pt){ const w=WEAPONS[p.wkey]; boomFx(pt,w.splash); glow(pt,0xffb74d,w.splash*2.4,.32); SFX.boom(P?clamp(1.1-P.pos.distanceTo(pt)/45,0,1):0);
   if(P&&P.alive){ const d=P.pos.distanceTo(pt); if(d<14) FX.shake=Math.max(FX.shake,.6*(1-d/14)); }
   for(const b of ACT.slice()){ if(!b.alive) continue; _o2.set(b.pos.x,b.pos.y+.9*b.scale,b.pos.z); const d=_o2.distanceTo(pt); if(d>=w.splash+b.r) continue; const k=1-clamp(d/w.splash,0,1)*.75;
     if(!b.remote&&(b===p.a||!p.visual)){ _o2.sub(pt).normalize(); const self=b===p.a; b.vel.x+=_o2.x*(self?11:8)*k; b.vel.z+=_o2.z*(self?11:8)*k; b.vel.y+=(self?9.5:5)*k; b.ground=false; }
@@ -194,7 +197,7 @@ function dropHeart(pos){ const m=new THREE.Mesh(UNIT,matB(0x69f0ae)); m.scale.se
 /* 맵에 나타나는 강화 아이템 (먼저 먹는 사람이 임자) */
 const POWER = {dmg:{c:0xff5252,ic:"💥",n:"2배 피해 8초"},spd:{c:0xffea00,ic:"⚡",n:"번개 발 8초"},shd:{c:0x40c4ff,ic:"🛡️",n:"방패 +50"}};
 function dropPower(){ const type=pick(Object.keys(POWER)), d=POWER[type], S=W.S*.72, s=safeSpot(rnd(-S,S),rnd(-S,S)); const m=new THREE.Mesh(UNIT,matB(d.c)); m.scale.set(.6,.6,.6); m.position.set(s.x,.7,s.z); fxG.add(m);
-  const l=makeLabel(d.ic,"#fff"); l.scale.set(4.4,1.1,1); l.position.y=1.6; m.add(l); PICK.push({m,t:25,type}); burst(m.position,d.c,8,3,.15,.6,-2); }
+  const l=makeLabel(d.ic,"#fff"); l.scale.set(4.4,1.1,1); l.position.y=1.6; m.add(l); if(G.set.gfx>0){ const bc=new THREE.Mesh(pillarGeo(),pillarMat(d.c)); bc.scale.set(.75,2.6,.75); bc.position.y=3.6; m.add(bc); } PICK.push({m,t:25,type}); burst(m.position,d.c,8,3,.15,.6,-2); }
 function takePick(p){ const d=POWER[p.type]; if(!d){ P.hp=Math.min(P.maxhp,P.hp+35); SFX.coin(); floatText(p.m.position,"+35 ❤️","#69f0ae",20,.9); return; }
   if(p.type==="dmg") P.pwD=8; else if(p.type==="spd") P.pwS=8; else P.hp=Math.min(P.maxhp+50,P.hp+50); SFX.up(); UI.banner(d.ic+" "+d.n,"",1.1); }
 function updatePicks(dt){ for(let i=PICK.length-1;i>=0;i--){ const p=PICK[i]; p.t-=dt; p.m.rotation.y+=dt*3; p.m.position.y=.6+Math.sin(p.t*4)*.12;

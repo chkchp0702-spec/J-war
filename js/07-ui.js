@@ -3,7 +3,7 @@
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
   showGame(){ $("menu").classList.add("hide"); $("panel").classList.add("hide"); $("hud").classList.remove("hide"); $("emo").classList.add("hide"); UI.emoOn=false; $("feed").innerHTML=""; $("board").classList.toggle("hide",M.type!=="online"&&M.type!=="gun");
-    $("banner").classList.remove("s"); $("streak").classList.remove("s"); UI.scr="game"; UI.weapon(); UI.vg=0; },
+    $("banner").classList.remove("s"); $("streak").classList.remove("s"); $("medals").innerHTML=""; UI.scr="game"; UI.weapon(); UI.vg=0; },
   showMenu(){ $("hud").classList.add("hide"); $("panel").classList.add("hide"); $("menu").classList.remove("hide"); UI.scr="home"; UI.home(); },
   panel(title,html,scr){ $("pTitle").textContent=title; $("pBody").innerHTML=html; $("pCoin").textContent="🔑 "+G.keys; $("panel").classList.remove("hide"); UI.scr=scr||"panel"; $("pBody").scrollTop=0; },
   weapon(){ if(!P) return; $("wpnName").textContent=WEAPONS[P.wkey].ic+" "+WEAPONS[P.wkey].n; $("btnZoom").style.visibility=P.knifeOnly?"hidden":"visible"; },
@@ -12,8 +12,8 @@ const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
   hurt(by,amt){ UI.vg=Math.min(1,UI.vg+.25+amt/60); SFX.hurt(); FX.shake=Math.max(FX.shake,.2); if(!by||!P) return; const dx=by.pos.x-P.pos.x, dz=by.pos.z-P.pos.z, s=Math.sin(P.yaw), c=Math.cos(P.yaw);
     const ang=Math.atan2(dx*c-dz*s,-dx*s-dz*c)*180/Math.PI, i=UI.indI=(UI.indI+1)%3, el=$("dmgInd").children[i]; el.style.transform="rotate("+ang+"deg)"; UI.ind[i]=1; },
   feed(a,b,ic,me,ca,cb){ const f=$("feed"), d=document.createElement("div"); if(me) d.className=cb==="y"?"me dn":"me"; d.innerHTML=(a?'<b class="'+(ca||"")+'">'+esc(a)+"</b>":"")+"<i>"+ic+'</i><b class="'+(cb||"")+'">'+esc(b)+"</b>"; f.appendChild(d); while(f.children.length>3) f.removeChild(f.firstChild); setTimeout(()=>d.classList.add("out"),4100); setTimeout(()=>{ if(d.parentNode) d.parentNode.removeChild(d); },4500); },
-  banner(t,sub,sec){ const b=$("banner"); b.innerHTML=esc(t)+(sub?"<small>"+esc(sub)+"</small>":""); b.classList.add("s"); UI.bT=sec||1.5; },
-  streak(t){ const s=$("streak"); s.textContent="🔥 "+t; s.classList.add("s"); UI.sT=1.6; jingle([880,1175,1568],.06,"square",.12); },
+  banner(t,sub,sec){ const b=$("banner"); b.innerHTML=esc(t)+(sub?"<small>"+esc(sub)+"</small>":""); b.classList.remove("s"); void b.offsetWidth; b.classList.add("s"); UI.bT=sec||1.5; },
+  streak(t){ const s=$("streak"); s.textContent="🔥 "+t; s.classList.remove("s"); void s.offsetWidth; s.classList.add("s"); UI.sT=1.6; jingle([880,1175,1568],.06,"square",.12); },
   score(l,r,hide){ $("scL").style.display=$("scR").style.display=hide?"none":""; $("scL").textContent=l; $("scR").textContent=r; },
   timer(sec,txt){ const el=$("timer"); if(txt){ if(el.textContent!==txt) el.textContent=txt; return; } const s=Math.max(0,Math.ceil(sec)), v=Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); if(el.textContent!==v) el.textContent=v; },
   board(rows){ $("board").innerHTML=rows.map((r,i)=>`<div class="${r.me?"me":""}"><span>${i+1}. ${esc(r.n)}</span><b>${r.k}</b></div>`).join(""); },
@@ -43,6 +43,7 @@ const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
       <div class="rw"><span class="chip">🔑 +${r.keys}</span><span class="chip">✨ 경험치 +${r.xp}</span>${o.rank?`<span class="chip" style="color:${t.c}">${t.ic} ${t.n} · ${G.rw%TIER_WINS}/${TIER_WINS}승</span>`:""}${r.lvUp?`<span class="chip" style="background:#ffd740;color:#222">🎉 레벨 ${r.lvUp}! 🔑 +${r.bonus}</span>`:""}</div>`;
     if(o.rows) h+=`<table class="sb" style="max-width:420px;margin:0 auto 8px">${o.rows.map((x,i)=>`<tr class="${x.me?"me":""}"><td>${i+1}등</td><td>${esc(x.n)}</td><td>${x.k} 아웃</td></tr>`).join("")}</table>`;
     else h+=`<div class="rw">${o.lines.map(l=>`<span class="chip">${l[0]} ${l[1]}</span>`).join("")}</div>`;
+    if(o.md) h+=`<div class="rw"><span class="chip">🎖️ 훈장 ${o.md}</span></div>`;
     h+=`<div class="rowb"><button class="btn y" data-a="again" data-v="${o.again}">${o.again==="lobby"?"방으로 돌아가기":"🔁 한 판 더!"}</button>${o.rank?'<button class="btn" data-a="rank">📊 랭크 보기</button>':''}<button class="btn" data-a="home">홈으로</button></div></div>`;
     $("hud").classList.add("hide"); $("menu").classList.remove("hide"); UI.home(); UI.panel("결과",h,"result"); if(r.lvUp||o.up) SFX.up(); },
   lobby(){ if(UI.scr!=="lobby") return; const host=NET.isHost(), ps=[{n:G.name+" (나)",h:host}]; let hostId=""; if(!host){ let j=1e18; for(const k in NET.peers){ const p=NET.peers[k]; if(p.j&&p.j<j){ j=p.j; hostId=k; } } }
@@ -77,7 +78,7 @@ function scrRank(){ const R=G.rec, ti=tierIdx(G.rw), t=TIERS[ti], top=ti>=TIERS.
     <div style="font-size:13px;margin:4px 0">${top?"최고 등급 달성! (총 "+G.rw+"승)":"다음 등급 "+TIERS[ti+1].n+"까지 "+(TIER_WINS-in10)+"승"}</div><div class="prog" style="max-width:340px;margin:0 auto;height:12px"><s style="width:${top?100:in10/TIER_WINS*100}%;background:${t.c}"></s></div><div style="font-size:11px;opacity:.7;margin-top:3px">결투를 ${TIER_WINS}번 이길 때마다 한 등급 올라가요 (${in10} / ${TIER_WINS})</div></div>
     <div class="lad">${lad}</div>
     <div class="rowb" style="margin:10px 0"><span class="chip">${R.w}승 ${R.l}패</span><span class="chip">승률 ${tot?Math.round(R.w/tot*100):0}%</span><span class="chip">🔥 지금 ${R.cur}연승</span><span class="chip">최고 ${R.best}연승</span><span class="chip">아웃 ${G.stat.k}</span><span class="chip">헤드샷 ${G.stat.hs}</span></div>
-    <div class="rowb" style="margin-bottom:10px">${modes}</div><div class="line" style="display:block"><b>최근 경기</b>${hist}</div>`,"rank"); }
+    <div class="rowb" style="margin-bottom:10px">${modes}</div><div class="line" style="display:block"><b>🎖️ 내 훈장</b><div class="rowb" style="justify-content:flex-start">${Object.keys(MEDALS).map(k=>{ const n=(G.md&&G.md[k])||0; return `<span class="chip" style="${n?"":"opacity:.4"}">${MEDALS[k][0]} ${MEDALS[k][1]} <b style="color:#ffd740">${n}</b></span>`; }).join("")}</div></div><div class="line" style="display:block"><b>최근 경기</b>${hist}</div>`,"rank"); }
 function scrMissions(){ ensureDay(); const h=G.mis.map(x=>{ const m=MISSIONS.find(y=>y.id===x.id); if(!m) return ""; const v=Math.min(m.n,G.dayc[m.k]||0), done=v>=m.n;
     return `<div class="line"><div class="f"><b>${m.txt}</b><small>${v} / ${m.n}</small><div class="prog"><s style="width:${v/m.n*100}%"></s></div></div>${x.got?`<span class="chip">✔ 받음</span>`:`<button class="btn ${done?"y":"off"}" data-a="claim" data-v="${m.id}">🔑 ${m.rw}</button>`}</div>`; }).join("");
   UI.panel("🎯 오늘의 임무",h+`<div style="font-size:12px;opacity:.75">임무는 날마다 새로 바뀌어요.</div>`,"missions"); }
@@ -88,6 +89,7 @@ function scrSettings(){ UI.panel("⚙️ 설정",`
   <div class="line"><div class="f"><b>조준 도움</b><small>조준점이 가까운 적 쪽으로 살짝 붙어요</small></div><button class="btn ${G.set.assist?"y":""}" data-a="tog" data-v="assist">${G.set.assist?"켜짐":"꺼짐"}</button></div>
   <div class="line"><div class="f"><b>조준 패드 (왼쪽 위)</b><small>패드를 민 방향으로 화면이 계속 돌아가요</small></div><button class="btn ${G.set.pad?"y":""}" data-a="tog" data-v="pad">${G.set.pad?"켜짐":"꺼짐"}</button></div>
   <div class="line"><div class="f"><b>소리</b></div><button class="btn ${G.set.snd?"y":""}" data-a="tog" data-v="snd">${G.set.snd?"켜짐":"꺼짐"}</button></div>
+  <div class="line"><div class="f"><b>배경 음악</b><small>싸울 때 나오는 음악 (소리가 켜져 있어야 해요)</small></div><button class="btn ${G.set.mus?"y":""}" data-a="tog" data-v="mus">${G.set.mus?"켜짐":"꺼짐"}</button></div>
   <div class="line"><div class="f"><b>그래픽</b><small>버벅이면 '가볍게'로 (다음에 켤 때 적용)</small></div><button class="btn" data-a="tog" data-v="gfx">${G.set.gfx?"선명하게":"가볍게"}</button></div>
   ${M.active?"":`<div class="line"><div class="f"><b>기록 모두 지우기</b><small>열쇠·무기·춤·등급이 모두 사라져요</small></div><button class="btn r" data-a="wipe">지우기</button></div>`}`,M.active?"pause2":"settings"); }
 function scrPatch(){ G.seenVer=VER; save(); UI.panel("📜 패치 노트",PATCH.map(p=>`<div class="line"><div class="f"><b>v${p.v} — ${esc(p.t)}</b><small>${p.d}</small><ul style="margin:6px 0 0;padding-left:18px;font-size:13px">${p.l.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div>`).join(""),"patch"); }
@@ -128,6 +130,7 @@ const UIA = {
   wipe(){ if(UI.wipeT&&Date.now()-UI.wipeT<4000){ localStorage.removeItem(SAVE_KEY); location.reload(); } else { UI.wipeT=Date.now(); toast("정말 지우려면 한 번 더 눌러요"); } },
   pause(){ if(!M.active||UI.scr!=="game") return; if(M.type!=="online") M.paused=true; resetInput(); if(document.exitPointerLock) document.exitPointerLock(); scrPause(); },
   resume(){ M.paused=false; $("panel").classList.add("hide"); UI.scr="game"; lastT=0; },
+  skip(){ if(WOW.cele) M.pt=0; },
   quit(){ const on=M.type==="online"; stopMatch(); if(on) NET.leave(); UI.showMenu(); },
   again(v){ if(v==="gun") startGun(); else if(v==="lobby"){ if(NET.on){ UI.panel("🌐 대결 방","","lobby"); UI.lobby(); } else UIA.online(); } else startDuel(+v.split(":")[1]||1); },
   mkroom(){ UIA.enter(String(Math.floor(1000+Math.random()*9000))); },
@@ -150,13 +153,13 @@ function checkVersion(){ if(!/^https?:/.test(location.protocol)) return; fetch("
 let lastT = 0;
 function frame(t){ requestAnimationFrame(frame); const now=t/1000; let dt=lastT?Math.min(.05,now-lastT):.016; lastT=now; if(dt<=0) dt=.001;
   NET.tick(dt);
-  if(M.active&&!M.paused){ let gd=dt; if(HS.t>0){ HS.t-=dt; if(M.type!=="online") gd=dt*.1; } updateGame(gd); updateVM(dt); updateFX(dt,now); UI.hud(dt); }
-  else if(!M.active){ const a=now*.12, S=W.S; if(UI.pv){ updateAvatar(UI.pv,dt); if(UI.pv.dance) danceCam(UI.pv); else UIA.pvEnd(); } else { camera.position.set(Math.cos(a)*S*.8,13,Math.sin(a)*S*.8); camera.lookAt(0,1,0); } { const bf=baseFov(); if(camera.fov!==bf){ camera.fov=bf; camera.updateProjectionMatrix(); } } updateFX(dt,now); VM.g.visible=false; }
-  renderer.clear(); renderer.render(scene,camera); if(VM.g.visible&&M.active){ renderer.clearDepth(); renderer.render(vmScene,vmCam); } }
+  if(M.active&&!M.paused){ let gd=dt; if(HS.t>0){ HS.t-=dt; if(M.type!=="online") gd=dt*.1; } gd*=WOW.ts(dt); updateGame(gd); WOW.cam(dt); updateVM(dt); updateFX(dt,now); UI.hud(dt); }
+  else if(!M.active){ const a=now*.12, S=W.S; if(UI.pv){ WOW.lobbyHide(); updateAvatar(UI.pv,dt); if(UI.pv.dance) danceCam(UI.pv); else UIA.pvEnd(); } else WOW.lobby(dt,now); { const bf=baseFov(); if(camera.fov!==bf){ camera.fov=bf; camera.updateProjectionMatrix(); } } updateFX(dt,now); VM.g.visible=false; }
+  WOW.update(dt,now); renderer.clear(); renderer.render(scene,camera); if(VM.g.visible&&M.active){ renderer.clearDepth(); renderer.render(vmScene,vmCam); } }
 
 /* ---------- 시작 ---------- */
 (function boot(){ if(TOUCH) document.body.classList.add("touch"); if(G.set.pad) document.body.classList.add("pad"); if(G.set.gfx) document.body.classList.add("gfx"); initGL(); buildMap(pick(MAP_KEYS)); ensureDay(); UI.home(); checkVersion();
   const room=(new URLSearchParams(location.search).get("room")||"").replace(/\D/g,"").slice(0,4);
   if(!G.name){ if(room.length===4) UI.pendingRoom=room; scrName(true); } else if(room.length===4) UIA.enter(room);
-  window.__jw={M,G,ACT,W,NET,UI,UIA,I,get P(){ return P; },step(dt,n){ for(let i=0;i<(n||1);i++){ if(M.active&&!M.paused) updateGame(dt); } }};
+  window.__jw={M,G,ACT,W,NET,UI,UIA,I,WOW,get P(){ return P; },step(dt,n){ for(let i=0;i<(n||1);i++){ if(M.active&&!M.paused) updateGame(dt); } }};
   requestAnimationFrame(frame); })();
