@@ -116,7 +116,7 @@ function scrPause(){ UI.panel(M.type==="online"?"메뉴 (대결은 계속돼요)
 const UIA = {
   back(){ if(UI.scr==="lobby"){ NET.leave(); UI.showMenu(); } else if(UI.scr==="pause") UIA.resume(); else if(UI.scr==="pause2") scrPause(); else if(UI.scr==="name"&&!G.name) return; else if(UI.scr==="result") UIA.home(); else if(UI.pv) UIA.pvEnd(); else { $("panel").classList.add("hide"); UI.scr="home"; UI.home(); } },
   home(){ if(NET.on) NET.leave(); UI.showMenu(); },
-  duelMenu(){ scrDuel(); }, partyMenu(){ scrDuel(1); }, pduel(v){ startDuel(+v||1,1); }, diff(){ G.set.diff=(G.set.diff+1)%3; save(); UI.home(); toast(["쉬움: 봇이 느긋해요 (승리 🔑 "+KEY_WIN[0]+")","보통: 봇이 피하고 물러나요 (승리 🔑 "+KEY_WIN[1]+")","어려움: 봇이 빠르고 정확해요 (승리 🔑 "+KEY_WIN[2]+")"][G.set.diff]); }, gun(){ startGun(); }, duel(v){ startDuel(+v||1); },
+  duelMenu(){ scrDuel(); }, pop(){ WOW.startPop(); }, partyMenu(){ scrDuel(1); }, pduel(v){ startDuel(+v||1,1); }, diff(){ G.set.diff=(G.set.diff+1)%3; save(); UI.home(); toast(["쉬움: 봇이 느긋해요 (승리 🔑 "+KEY_WIN[0]+")","보통: 봇이 피하고 물러나요 (승리 🔑 "+KEY_WIN[1]+")","어려움: 봇이 빠르고 정확해요 (승리 🔑 "+KEY_WIN[2]+")"][G.set.diff]); }, gun(){ startGun(); }, duel(v){ startDuel(+v||1); },
   online(){ scrOnline(""); }, armory(){ scrArmory(); }, dances(){ scrDance(); }, rank(){ scrRank(); }, missions(){ scrMissions(); }, settings(){ scrSettings(); }, patch(){ scrPatch(); UI.home(); }, help(){ scrHelp(); }, name(){ scrName(false); },
   setname(){ const v=$("nameIn").value.trim().slice(0,8); if(!v){ toast("이름을 적어 주세요"); return; } G.name=v; save(); $("panel").classList.add("hide"); UI.scr="home"; UI.home(); if(UI.pendingRoom){ const c=UI.pendingRoom; UI.pendingRoom=""; UIA.enter(c); } },
   buyW(k){ const w=WEAPONS[k]; if(!w||G.own[k]) return; if(G.keys<w.cost){ toast("열쇠가 "+(w.cost-G.keys)+"개 모자라요"); return; } G.keys-=w.cost; G.own[k]=1; save(); SFX.win(); toast("🔓 "+w.n+" 을(를) 열었어요!"); scrArmory(); },
@@ -135,7 +135,7 @@ const UIA = {
   resume(){ M.paused=false; $("panel").classList.add("hide"); UI.scr="game"; lastT=0; },
   skip(){ if(WOW.rep) WOW.repEnd(); else if(WOW.cele) M.pt=0; },
   quit(){ const on=M.type==="online"; stopMatch(); if(on) NET.leave(); UI.showMenu(); },
-  again(v){ if(v==="gun") startGun(); else if(v==="lobby"){ if(NET.on){ UI.panel("🌐 대결 방","","lobby"); UI.lobby(); } else UIA.online(); } else startDuel(+v.split(":")[1]||1,v[0]==="p"); },
+  again(v){ if(v==="pop") WOW.startPop(); else if(v==="gun") startGun(); else if(v==="lobby"){ if(NET.on){ UI.panel("🌐 대결 방","","lobby"); UI.lobby(); } else UIA.online(); } else startDuel(+v.split(":")[1]||1,v[0]==="p"); },
   mkroom(){ UIA.enter(String(Math.floor(1000+Math.random()*9000))); },
   joinroom(){ const v=$("roomIn").value.replace(/\D/g,""); if(v.length!==4){ toast("방 번호 4자리를 넣어 주세요"); return; } UIA.enter(v); },
   enter(code){ if(!G.name){ UI.pendingRoom=code; scrName(true); return; } if(!/^https?:/.test(location.protocol)&&!NET.FAKE){ toast("같이 하기는 게임 주소로 열었을 때만 돼요"); return; } NET.joinRoom(code); UI.lmap=UI.lmap||"toy"; UI.panel("🌐 대결 방","","lobby"); UI.lobby(); },

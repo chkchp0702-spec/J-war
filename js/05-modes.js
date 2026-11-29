@@ -110,4 +110,4 @@ function updateGame(dt){ M.t+=dt; tickFreeze(dt); updatePlayer(dt);
   for(let i=0;i<ACT.length;i++){ const a=ACT[i]; if(a.isBot) updateBot(a,dt); else if(a.remote) updateRemote(a,dt); updateAvatar(a,dt); }
   updateProj(dt); updatePicks(dt); WOW.recTick();
   if(M.type!=="online"&&M.phase==="play"&&M.freeze<=0){ M.pwT-=dt; if(M.pwT<=0){ M.pwT=13; if(PICK.length<3) dropPower(); } }
-  if(M.type==="duel") updateDuel(dt); else if(M.type==="online") updateOnline(dt); else if(M.type==="gun") updateGun(dt); }
+  if(M.type==="duel") updateDuel(dt); else if(M.type==="online") updateOnline(dt); else if(M.type==="gun") updateGun(dt); else if(M.type==="pop") WOW.popTick(dt); WOW.gameTick(dt); }

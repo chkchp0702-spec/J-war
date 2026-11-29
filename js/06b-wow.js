@@ -13,7 +13,7 @@ function glow(pos,col,size,life){ if(!(G.set.gfx>0)) return; let s=WOW.glow.find
   s.m.material.color.setHex(col); s.m.position.copy(pos); s.s=size; s.life=s.t=life||.18; s.m.scale.set(size,size,1); s.m.material.opacity=1; s.m.visible=true; }
 function ring(pos,col,r){ if(!(G.set.gfx>0)) return; const g=new THREE.Mesh(RINGG,new THREE.MeshBasicMaterial({color:col,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
   g.rotation.x=-Math.PI/2; g.position.copy(pos); fxG.add(g); FX.ex.push({m:g,t:.35,r,keep:1}); }
-WOW.clear=function(){ for(const s of WOW.glow){ s.t=0; s.m.visible=false; } };
+WOW.clear=function(){ for(const s of WOW.glow){ s.t=0; s.m.visible=false; } if(WOW.orbs){ for(const q of WOW.orbs){ fxG.remove(q.g); q.sh.material.dispose(); } WOW.orbs=null; } if(M.pop){ for(const q of M.pop.b) fxG.remove(q.g); M.pop.b.length=0; } };
 
 /* ---------- 아웃 연출: 뒤로 붕 날아가다 별가루로 펑 ---------- */
 WOW.onOut=function(t,by,info){ _wv.set(t.pos.x,t.pos.y+1*t.scale,t.pos.z);
@@ -46,7 +46,7 @@ WOW.ts=function(dt){ if(WOW.slowT<=0) return 1; WOW.slowT-=dt; if(WOW.slowT<=0){
 
 /* ---------- 🎬 시작 카메라: 하늘에서 맵을 돌다가 내 눈으로 ---------- */
 WOW.startIntro=function(title,sub,left,right){ WOW.intro={t:0,d:3.6,a0:Math.random()*6.283}; $("hud").classList.add("cine"); document.body.classList.add("cine");
-  $("vsMap").innerHTML=esc(title)+"<small>"+esc(sub)+"</small>";
+  $("vsMap").innerHTML=esc(title+(WOW.wx?" · "+WOW.wx.n:""))+"<small>"+esc(sub)+"</small>";
   $("vs").innerHTML=left?'<div class="tm a"><h5>🔵 우리 팀</h5>'+left.map(esc).join("<br>")+'</div><div class="x">VS</div><div class="tm b"><h5>🔴 상대 팀</h5>'+right.map(esc).join("<br>")+"</div>":"";
   const w=$("vsW"); w.classList.remove("hide","out"); jingle([392,523,659,784],.11,"sawtooth",.09); };
 WOW.endIntro=function(){ WOW.intro=null; $("hud").classList.remove("cine"); $("vsW").classList.add("hide"); if(!WOW.cele&&WOW.slowT<=0) document.body.classList.remove("cine"); };
@@ -116,7 +116,7 @@ let BALG, WINTEX;
 function winMats(){ if(WINTEX) return WINTEX; WINTEX=[]; for(let k=0;k<3;k++){ const c=document.createElement("canvas"); c.width=64; c.height=128; const x=c.getContext("2d"); x.fillStyle="#0b0920"; x.fillRect(0,0,64,128);
     const cs=[["#00e5ff","#18ffff"],["#ff4fa3","#ffd740"],["#b388ff","#69f0ae"]][k]; for(let r=0;r<14;r++) for(let q=0;q<6;q++){ if(Math.random()<.45) continue; x.fillStyle=Math.random()<.75?cs[0]:cs[1]; x.globalAlpha=rnd(.45,1); x.fillRect(4+q*10,5+r*9,6,5); }
     x.globalAlpha=1; x.fillStyle=cs[0]; x.fillRect(0,0,64,2); WINTEX.push(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)})); } return WINTEX; }
-WOW.deco=function(m){ WOW.bal=[]; WOW.ss=null; if(!(G.set.gfx>0)) return; const S=m.S;
+WOW.deco=function(m){ WOW.bal=[]; WOW.ss=null; WOW.tp=null; WOW.wxMake(m); if(!(G.set.gfx>0)) return; const S=m.S;
   if(W.key==="neon"){ const ms=winMats(); for(let i=0;i<26;i++){ const a=i/26*6.283+rnd(-.08,.08), r=S+13+Math.random()*34, h=rnd(12,40), w=rnd(6,12); const me=new THREE.Mesh(UNIT,ms[i%3]); me.scale.set(w,h,w); me.position.set(Math.cos(a)*r,h/2-.5,Math.sin(a)*r); me.rotation.y=-a; worldG.add(me); } }
   if(!m.dark&&W.key!=="desert"){ BALG=BALG||new THREE.SphereGeometry(1,12,10); const cs=[0xff5252,0xffd740,0x40c4ff,0x69f0ae,0xff80ab,0xb388ff];
     for(let i=0;i<9;i++){ const g=new THREE.Group(), b=new THREE.Mesh(BALG,matB(cs[i%6])); b.scale.set(1.5,1.85,1.5); const st=new THREE.Mesh(UNIT,matB(0xffffff)); st.scale.set(.05,3,.05); st.position.y=-3.2; g.add(b,st);
@@ -149,7 +149,7 @@ WOW.update=function(dt,now){
     const sp=P.alive&&!WOW.intro&&!WOW.cele?(P.dashT>0?1:P.slideT>0?.55:0):0; WOW.sp+=(sp-WOW.sp)*Math.min(1,dt*(sp>WOW.sp?30:7)); const so=Math.round(WOW.sp*20)/20; if(so!==WOW.spO){ WOW.spO=so; $("spd").style.opacity=so; }
     if(WOW.kf>0) WOW.kf=Math.max(0,WOW.kf-dt*2.6); const ko=Math.round(WOW.kf*20)/20; if(ko!==WOW.kfO){ WOW.kfO=ko; $("kfl").style.opacity=ko; }
     if(P.alive&&P.hp<P.maxhp*.3&&M.phase==="play"){ WOW.hbT-=dt; if(WOW.hbT<=0){ WOW.hbT=.72; tone(70,.12,"sine",.3,45); tone(62,.12,"sine",.22,40,.16); } } else WOW.hbT=0; }
-  WOW.music(); };
+  WOW.wxTick(dt,now); WOW.music(); };
 
 /* ---------- 🎥 결승 장면 다시 보기 (v21): 마지막 4초를 적어 두었다가, 경기를 끝낸 한 방을 밖에서 천천히 다시 보여 줌 ---------- */
 const REC = {n:260,i:0,c:0,fr:[],ev:[],ei:0};
@@ -198,3 +198,71 @@ WOW.rainDrop=function(){ const al=ACT.filter(a=>a.alive); if(!al.length) return;
 /* ---------- 📣 아나운서 목소리 (기기에 들어 있는 한국어 목소리로 읽음. 없으면 조용히 넘어감) ---------- */
 WOW.say=function(t){ if(!G.set.snd||!G.set.voice||!t) return; try{ const S=window.speechSynthesis; if(!S||!window.SpeechSynthesisUtterance) return; S.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang="ko-KR"; u.rate=1.2; u.pitch=1.15; S.speak(u); }catch(e){} };
 document.addEventListener("click",function prime(){ document.removeEventListener("click",prime); try{ if(G.set.snd&&G.set.voice&&window.speechSynthesis){ const u=new SpeechSynthesisUtterance(" "); u.volume=0; speechSynthesis.speak(u); } }catch(e){} });
+
+/* =================== v22: 풍선 터뜨리기 · 순간 이동 발판 · 폭탄 구슬 · 날씨 =================== */
+function raySph(o,d,cx,cy,cz,r){ const x=cx-o.x, y=cy-o.y, z=cz-o.z, b=x*d.x+y*d.y+z*d.z; if(b<0) return -1; const c=x*x+y*y+z*z-b*b; if(c>r*r) return -1; return b-Math.sqrt(r*r-c); }
+/* 총알(한 줄기)이 구슬·풍선에 맞았는지. 벽·캐릭터보다 가까우면 거기서 멈춤 */
+WOW.shotHit=function(a,o,d,t){ let best=t, bo=null, bb=null;
+  if(WOW.orbs) for(const q of WOW.orbs){ if(q.t>0) continue; const s=raySph(o,d,q.x,q.y,q.z,.55); if(s>=0&&s<best){ best=s; bo=q; bb=null; } }
+  if(M.pop&&a===P&&M.type==="pop") for(const q of M.pop.b){ const s=raySph(o,d,q.x,q.y,q.z,q.r*(TOUCH?1.3:1.1)); if(s>=0&&s<best){ best=s; bb=q; bo=null; } }
+  if(bo) WOW.orbBoom(bo,a); else if(bb) WOW.popHit(bb); return best; };
+WOW.boomAt=function(pt,r,by){ if(WOW.orbs) for(const q of WOW.orbs){ if(q.t>0||q.fuse>0) continue; const d=Math.hypot(q.x-pt.x,q.y-pt.y,q.z-pt.z); if(d<r+1.5){ q.fuse=.14; q.by=by; } }
+  if(M.pop&&M.type==="pop") for(const q of M.pop.b.slice()){ if(Math.hypot(q.x-pt.x,q.y-pt.y,q.z-pt.z)<r+q.r) WOW.popHit(q); } };
+
+/* ---------- 💣 폭탄 구슬: 가슴 높이에 떠 있는 빨간 구슬. 쏘면 폭탄처럼 터짐 (온라인·풍선 모드에는 없음) ---------- */
+let ORBM;
+WOW.orbPlace=function(q){ const S=W.S*.72; for(let k=0;k<8;k++){ const s=safeSpot(rnd(-S,S),rnd(-S,S)); let ok=true; for(const a of ACT) if(Math.hypot(a.pos.x-s.x,a.pos.z-s.z)<4) ok=false; for(const o of WOW.orbs) if(o!==q&&o.t<=0&&Math.hypot(o.x-s.x,o.z-s.z)<3) ok=false; q.x=s.x; q.z=s.z; if(ok) break; }
+  q.y=1.15; q.t=0; q.fuse=0; q.g.position.set(q.x,q.y,q.z); q.g.visible=true; };
+WOW.orbInit=function(){ WOW.orbs=[]; BALG=BALG||new THREE.SphereGeometry(1,12,10); ORBM=ORBM||new THREE.MeshBasicMaterial({color:0xff3d00}); const n=W.S>=24?5:4;
+  for(let i=0;i<n;i++){ const g=new THREE.Group(), core=new THREE.Mesh(BALG,ORBM); core.scale.setScalar(.36); const sh=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xff6d00,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})); sh.scale.set(2.3,2.3,1);
+    const lb=makeLabel("💣","#fff"); lb.scale.set(2.6,.65,1); lb.position.y=.8; g.add(core,sh,lb); fxG.add(g); const q={g,sh,x:0,y:0,z:0,t:0,fuse:0,by:null,p:rnd(0,6)}; WOW.orbs.push(q); WOW.orbPlace(q); } };
+WOW.orbBoom=function(q,by){ if(q.t>0) return; q.t=rnd(10,14); q.fuse=0; q.g.visible=false; explode({wkey:"grenade",a:by||SKY,dm:.9,visual:false},V3(q.x,q.y,q.z)); };
+
+/* ---------- 🌀 순간 이동 발판: 맵 가운데를 사이에 둔 한 쌍 (자리는 맵마다 늘 같아서 온라인에서도 같음) ---------- */
+let TPG;
+WOW.tpInit=function(){ const S=W.S; let a=null; for(const c of [[.7,-.25],[.75,.3],[.5,-.62],[.8,0],[.3,.75]]){ const s=safeSpot(S*c[0],S*c[1],{}), o=safeSpot(-s.x,-s.z,{}); let ok=Math.hypot(s.x-o.x,s.z-o.z)>S*.8; for(const p of W.pads) if(Math.hypot(p.x-s.x,p.z-s.z)<2.4||Math.hypot(p.x-o.x,p.z-o.z)<2.4) ok=false; if(ok||!a) a=[s,o]; if(ok) break; }
+  TPG=TPG||{d:new THREE.CircleGeometry(1,24),r:new THREE.TorusGeometry(.95,.07,8,28)}; WOW.tp=a.map((s,i)=>{ const col=i?0xff4dff:0x00e5ff, g=new THREE.Group(), mm=()=>new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+    const d=new THREE.Mesh(TPG.d,mm()); d.rotation.x=-Math.PI/2; const r1=new THREE.Mesh(TPG.r,mm()), r2=new THREE.Mesh(TPG.r,mm()); r1.rotation.x=Math.PI/2; r1.position.y=.25; r2.rotation.x=Math.PI/2; r2.position.y=.9; r2.scale.setScalar(.7);
+    const pl=new THREE.Mesh(pillarGeo(),pillarMat(col)); pl.position.y=1.7; pl.scale.set(1.15,1,1.15); const lb=makeLabel("🌀","#fff"); lb.scale.set(3,.75,1); lb.position.y=2.5; g.add(d,r1,r2,pl,lb); g.position.set(s.x,.07,s.z); worldG.add(g); return {g,r1,r2,x:s.x,z:s.z,col}; }); };
+WOW.gameTick=function(dt){ if(!P||M.phase!=="play") return; const now=M.t;
+  if(!WOW.tp) WOW.tpInit(); if(!WOW.orbs&&M.type!=="online"&&M.type!=="pop") WOW.orbInit();
+  if(WOW.orbs) for(const q of WOW.orbs){ if(q.t>0){ q.t-=dt; if(q.t<=0) WOW.orbPlace(q); continue; } if(q.fuse>0){ q.fuse-=dt; if(q.fuse<=0){ WOW.orbBoom(q,q.by); continue; } } q.g.position.y=q.y+Math.sin(now*2.2+q.p)*.12; const k=1+Math.sin(now*6+q.p)*.12; q.sh.scale.set(2.3*k,2.3*k,1); }
+  const T=WOW.tp; for(let i=0;i<2;i++){ const p=T[i]; p.r1.rotation.z+=dt*2.4; p.r2.rotation.z-=dt*3.6; p.r2.position.y=.9+Math.sin(now*2+i)*.25; }
+  for(const a of ACT){ if(a.tpT>0){ a.tpT-=dt; continue; } if(!a.alive||a.remote||a.pos.y>1.2) continue;
+    for(let i=0;i<2;i++){ const p=T[i]; if(Math.hypot(a.pos.x-p.x,a.pos.z-p.z)<.95){ const o=T[1-i]; _wv.set(p.x,1,p.z); glow(_wv,p.col,4,.35); burst(_wv,p.col,8,5,.14,.5,-3); a.pos.x=o.x; a.pos.z=o.z; a.pos.y=.05; a.tpT=1.8; _wv.set(o.x,1,o.z); glow(_wv,o.col,4.5,.4); ring(_wv,o.col,2.6); burst(_wv,o.col,10,5,.14,.6,-3);
+        if(a===P){ tone(300,.28,"sine",.2,1500); tone(1500,.2,"triangle",.1,500,.1); FX.shake=Math.max(FX.shake,.25); WOW.kf=.7; } else if(volAt(a.pos)>.2) tone(500,.2,"sine",.08,1300); break; } } } };
+
+/* ---------- 🌦️ 날씨: 맵을 만들 때 뽑음. 카메라 둘레 상자 안에서만 내리는 점 560~720개 ---------- */
+WOW.wxMake=function(m){ if(WOW.wx){ WOW.wx.p.geometry.dispose(); WOW.wx.p.material.dispose(); WOW.wx=null; } if(!(G.set.gfx>0)) return; const k=W.key, r=Math.random(); let kind="";
+  if((k==="toy"&&r<.35)||(k==="cloud"&&r<.4)) kind="snow"; else if(k==="neon"&&r<.6) kind="rain"; else if(k==="desert"&&r<.45) kind="sand"; if(!kind) return;
+  const D={snow:{n:"❄️ 눈 오는 날",c:0xffffff,s:.5,o:1,vy:2.3,wx:.7,cnt:600},rain:{n:"🌧️ 비 오는 밤",c:0xb5e0ff,s:.34,o:.9,vy:24,wx:1.5,cnt:720},sand:{n:"🏜️ 모래바람",c:0xe8c98a,s:.36,o:.9,vy:.5,wx:10,cnt:560}}[kind];
+  const a=new Float32Array(D.cnt*3); for(let i=0;i<D.cnt;i++){ a[i*3]=rnd(-16,16); a[i*3+1]=rnd(0,17); a[i*3+2]=rnd(-16,16); } const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(a,3));
+  const p=new THREE.Points(g,new THREE.PointsMaterial({color:D.c,size:D.s,map:glowTex(),transparent:true,opacity:D.o,depthWrite:false,sizeAttenuation:true})); p.frustumCulled=false; worldG.add(p); WOW.wx=Object.assign({p,a,kind},D); };
+WOW.wxTick=function(dt,now){ const w=WOW.wx; if(!w) return; const a=w.a, cx=camera.position.x, cz=camera.position.z, n=w.cnt, sn=w.kind==="snow"; dt=Math.min(dt,.05);
+  for(let i=0;i<n;i++){ const o=i*3; a[o+1]-=w.vy*dt*(.7+(i%5)*.15); a[o]+=(w.wx+(sn?Math.sin(now*1.3+i)*.8:0))*dt; if(a[o+1]<0){ a[o+1]+=17; } let dx=a[o]-cx, dz=a[o+2]-cz; if(dx>16) a[o]-=32; else if(dx<-16) a[o]+=32; if(dz>16) a[o+2]-=32; else if(dz<-16) a[o+2]+=32; }
+  w.p.geometry.attributes.position.needsUpdate=true; };
+
+/* ---------- 🎈 풍선 터뜨리기: 60초, 상대 없음. 금색 +5 · 검은 풍선 −3 · 콤보 5번마다 점수 배수 +1(최대 5배) · 마지막 10초 피버 ---------- */
+WOW.startPop=function(){ const map=pick(MAP_KEYS), m=MAPS[map], sp=m.ffa[4]||m.ffa[0]; beginMatch("pop",map); Object.assign(M,{onKill:function(){},rt:60,pop:{score:0,combo:0,cT:0,sp:.5,b:[],n:0,max:0,sx:sp[0],sz:sp[1],fv:0,shown:""}});
+  spawnPlayer(sp[0],sp[1],Math.atan2(sp[0],sp[1]),"me"); M.freeze=5.2; UI.score("","",1); UI.timer(60); WOW.startIntro(m.ic+" "+m.n,"🎈 풍선 터뜨리기 · 60초 · 🥇 금색 +5 · 💀 검은 풍선은 쏘지 마요!",null,null); };
+WOW.popSpawn=function(){ const st=M.pop, r=Math.random(), L=W.S-2, an=rnd(0,6.283), ds=rnd(6,19), x=clamp(P.pos.x+Math.sin(an)*ds,-L,L), z=clamp(P.pos.z+Math.cos(an)*ds,-L,L);
+  const kind=r<.09?2:(r<.21?1:0), col=kind===2?0xffd740:(kind===1?0x1b1b1f:pick([0xff5252,0x40c4ff,0x69f0ae,0xff80ab,0xb388ff,0xffa726])), rr=kind===2?.48:.68;
+  BALG=BALG||new THREE.SphereGeometry(1,12,10); const g=new THREE.Group(), b=new THREE.Mesh(BALG,matB(col)); b.scale.set(rr,rr*1.2,rr); const s=new THREE.Mesh(UNIT,matB(0xffffff)); s.scale.set(.03,1.1,.03); s.position.y=-rr*1.2-.55; g.add(b,s);
+  if(kind){ const lb=makeLabel(kind===2?"⭐":"💀","#fff"); lb.scale.set(2.4,.6,1); lb.position.y=rr*1.2+.35; g.add(lb); }
+  const q={g,x,y:.9,z,r:rr,kind,vy:kind===2?rnd(3,3.8):rnd(1.4,2.3)*(1+(60-M.rt)/90),p:rnd(0,6),x0:x}; g.position.set(x,q.y,z); fxG.add(g); st.b.push(q); };
+WOW.popHit=function(q){ const st=M.pop, i=st.b.indexOf(q); if(i<0) return; st.b.splice(i,1); fxG.remove(q.g); _wv.set(q.x,q.y,q.z);
+  if(q.kind===1){ st.score=Math.max(0,st.score-3); st.combo=0; boomFx(_wv,2.2,0x7e57c2); SFX.boom(.6); FX.shake=Math.max(FX.shake,.5); floatText(_wv,"−3 💀","#ff5252",1.3,1); return; }
+  st.combo=st.cT>0?st.combo+1:1; st.cT=2.2; st.max=Math.max(st.max,st.combo); st.n++; const mul=Math.min(5,1+Math.floor(st.combo/5)), pts=(q.kind===2?5:1)*mul; st.score+=pts;
+  burst(_wv,q.kind===2?0xffd740:0xffffff,8,6,.14,.5,8); burst(_wv,pick([0xff5252,0x40c4ff,0x69f0ae,0xff80ab]),6,5,.12,.6,8); glow(_wv,q.kind===2?0xffd740:0xffffff,q.kind===2?3:1.8,.18);
+  tone(520+Math.min(st.combo,20)*45,.07,"triangle",.16,900+Math.min(st.combo,20)*60); noise(.05,.16,3000); floatText(_wv,"+"+pts,q.kind===2?"#ffd740":"#fff",q.kind===2?1.5:1.1,.8);
+  if(st.combo%5===0) UI.streak("콤보 "+st.combo+"! 점수 "+Math.min(5,1+st.combo/5)+"배"); if(q.kind===2) WOW.kf=.8; };
+WOW.popTick=function(dt){ const st=M.pop; if(!st||M.phase!=="play"||M.freeze>0) return; M.rt-=dt; UI.timer(M.rt); if(st.cT>0&&(st.cT-=dt)<=0) st.combo=0;
+  if(!P.alive){ placeActor(P,st.sx,st.sz,P.yaw); P.ammo=[magOf(0),magOf(1)]; }
+  const fever=M.rt<=10; if(fever&&!st.fv){ st.fv=1; UI.banner("⏰ 피버 타임!","풍선이 쏟아져요",1.4); WOW.say("피버 타임!"); jingle([659,784,988,1319],.08,"square",.13); }
+  st.sp-=dt; if(st.sp<=0&&st.b.length<(fever?22:14)){ st.sp=fever?.16:lerp(.6,.34,(60-M.rt)/50); WOW.popSpawn(); }
+  for(let i=st.b.length-1;i>=0;i--){ const q=st.b[i]; q.y+=q.vy*dt; q.x=q.x0+Math.sin(M.t*1.5+q.p)*.5; q.g.position.set(q.x,q.y,q.z); if(q.y>16){ fxG.remove(q.g); st.b.splice(i,1); } }
+  const tx="🎈 "+st.score+(st.combo>=3?"  ×"+st.combo:""); if(tx!==st.shown){ st.shown=tx; const el=$("scL"); el.style.display=""; el.textContent=tx; }
+  if(M.rt<=0) WOW.popEnd(); };
+WOW.popEnd=function(){ const st=M.pop, old=G.best.pop||0, nb=st.score>old; for(const q of st.b) fxG.remove(q.g); st.b.length=0; stopMatch(); if(nb) G.best.pop=st.score; G.stat.games++; bump("games",1);
+  const r=grant(Math.min(5,Math.floor(st.score/20)),10+Math.min(120,st.score)); nb||st.score>=40?SFX.win():SFX.lose(); if(nb&&old) WOW.say("새 기록!");
+  UI.result({title:"🎈 "+st.score+"점"+(nb?" · 새 기록!":""),win:nb||st.score>=40,sub:"풍선 터뜨리기 · 최고 기록 "+Math.max(old,st.score)+"점",lines:[["터뜨린 풍선",st.n],["최고 콤보",st.max]],r,again:"pop"}); };

@@ -115,7 +115,7 @@ function addPad(x,z,p){ const g=new THREE.Group(); g.position.set(x,0,z);
   const r=new THREE.Mesh(new THREE.TorusGeometry(.8,.06,6,20),matB(0xffffff)); r.rotation.x=Math.PI/2; r.position.y=.3;
   g.add(a,b,r); if(G.set.gfx>0){ const pl=new THREE.Mesh(pillarGeo(),pillarMat(0xffea00)); pl.position.y=1.75; g.add(pl); } worldG.add(g); W.pads.push({x,z,p,ring:r}); }
 function buildMap(key){ const m=MAPS[key]; W.key=key;
-  while(worldG.children.length){ const c=worldG.children.pop(); if(c.userData.own===1){ c.geometry.dispose(); if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===2){ c.geometry.dispose(); c.children.forEach(k=>k.geometry&&k.geometry.dispose()); } }
+  while(worldG.children.length){ const c=worldG.children.pop(); if(c.userData.own===1){ c.geometry.dispose(); if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===3){ if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===2){ c.geometry.dispose(); c.children.forEach(k=>k.geometry&&k.geometry.dispose()); } }
   W.boxes=[]; W.pads=[]; W.spin=[]; W.S=m.S; W.grav=m.grav;
   const top=new THREE.Color(m.dark?0x02030c:m.sky).multiplyScalar(m.dark?1:.6), hor=new THREE.Color(m.dark?0x3a1f7a:0xffffff).lerp(new THREE.Color(m.sky),m.dark?0:.4);
   scene.background=hor.clone(); scene.fog=new THREE.Fog(hor.getHex(),m.fog[1],m.fog[2]); hemi.intensity=.68*m.light; sun.intensity=.9*m.light;
@@ -165,7 +165,7 @@ function buildDeco(m){ const S=m.S;
       if(W.key==="desert"){ me.userData.own=2; me.position.set(Math.cos(a)*r,h/2-1,Math.sin(a)*r); } else { const s=rnd(4,9); me.scale.set(s,h,s); me.position.set(Math.cos(a)*r,h/2,Math.sin(a)*r); }
       worldG.add(me); }
     { const c=document.createElement("canvas"); c.width=c.height=128; const x=c.getContext("2d"), g=x.createRadialGradient(64,64,4,64,64,64); g.addColorStop(0,"rgba(255,255,240,1)"); g.addColorStop(.25,"rgba(255,240,180,.7)"); g.addColorStop(1,"rgba(255,220,120,0)"); x.fillStyle=g; x.fillRect(0,0,128,128);
-      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,fog:false,depthWrite:false})); sp.position.copy(sun.position).normalize().multiplyScalar(230); sp.scale.set(110,110,1); sp.userData.own=1; sp.geometry={dispose(){}}; worldG.add(sp); }
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,fog:false,depthWrite:false})); sp.position.copy(sun.position).normalize().multiplyScalar(230); sp.scale.set(110,110,1); sp.userData.own=3; worldG.add(sp); }
     for(let i=0;i<7;i++){ const cl=new THREE.Mesh(UNIT,matB(0xffffff)); cl.scale.set(rnd(10,20),2.5,rnd(6,10)); cl.position.set(rnd(-90,90),rnd(32,48),rnd(-90,90)); worldG.add(cl); W.spin.push(cl); } } }
 
 /* 길찾기 격자 (1칸 = 1걸음) */

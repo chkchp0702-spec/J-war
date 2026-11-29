@@ -150,6 +150,7 @@ function shoot(a,wkey,o,dir,opt){ opt=opt||{}; const w=WEAPONS[wkey]; a.kick=1; 
   for(let i=0;i<n;i++){ _d.copy(dir); const sp=w.spread*(opt.sm||1); if(sp>0){ _d.x+=rnd(-sp,sp); _d.y+=rnd(-sp,sp)*.8; _d.z+=rnd(-sp,sp); _d.normalize(); }
     let t=rayWorld(o,_d,w.range), hit=null, head=false;
     for(const b of ACT){ if(!b.alive||!hostile(a,b)) continue; const r=rayActor(o,_d,b,mag); if(r&&r.t<t){ t=r.t; hit=b; head=r.head; } }
+    { const tt=WOW.shotHit(a,o,_d,t); if(tt<t){ t=tt; hit=null; } }
     _e.copy(o).addScaledVector(_d,t); tracer(_m,_e,w.rb?_rb.setHSL((performance.now()/500+a.pos.x*.1)%1,1,.58).getHex():w.col,opt.tw||(w.beam?.07:(wkey==="sniper"?.09:.035)),w.beam?.07:(opt.tw?.18:.1));
     if(hit){ if(!opt.visual){ let dmg=w.dmg*(a.dmgMul||1)*(opt.dm||1); if(w.pel) dmg*=clamp(1.3-t/w.range,.35,1); if(head) dmg*=HEAD_MUL*(a.headMul||1); damage(hit,dmg,a,{head,w:wkey,slow:w.slow}); }
       burst(_e,head?0xffd740:0xffffff,3,3,.08,.3); glow(_e,head?0xffd740:0xffffff,head?1.7:1,.1); if(w.slow) burst(_e,0x80deea,2,2,.1,.4,2); }
@@ -163,6 +164,7 @@ function laserShot(a,wkey,o,dir,opt,mag){ const w=WEAPONS[wkey]; let left=w.rang
   for(let seg=0; seg<=w.rfl&&left>.4; seg++){
     let t=rayWorld(_lo,_ld,left), hit=null, head=false;
     for(const b of ACT){ if(!b.alive||!hostile(a,b)||done.indexOf(b)>=0) continue; const r=rayActor(_lo,_ld,b,mag); if(r&&r.t<t){ t=r.t; hit=b; head=r.head; } }
+    WOW.shotHit(a,_lo,_ld,t);
     _e.copy(_lo).addScaledVector(_ld,t);
     laserBeam(_ls,_e,hue,seg?.05:.038,seg?.24:.2);
     if(G.set.gfx>0&&t>3){ for(let k=0;k<2;k++){ _o2.copy(_lo).addScaledVector(_ld,rnd(1,t)); _rb.setHSL((hue+rnd(-.1,.1)+1)%1,1,.7); burst(_o2,_rb.getHex(),1,.8,.05,.35,-.5); } }   /* 빛줄기 따라 반짝이 */
@@ -180,7 +182,7 @@ function spawnProj(a,wkey,pos,dir,visual,dm){ const w=WEAPONS[wkey]; const m=new
 /* 통통총: 부딪힌 면을 찾아 튕김 (바닥 → 옆벽 → 위아래 순서로 시험) */
 function bounceDir(p){ const d=p.dir; if(p.pos.y<.12&&d.y<0){ d.y=-d.y; return; }
   for(const ax of ["x","z","y"]){ d[ax]=-d[ax]; if(rayWorld(p.pos,d,.4)>=.4) return; d[ax]=-d[ax]; } d.negate(); }
-function explode(p,pt){ const w=WEAPONS[p.wkey]; boomFx(pt,w.splash); glow(pt,0xffb74d,w.splash*2.4,.32); SFX.boom(P?clamp(1.1-P.pos.distanceTo(pt)/45,0,1):0);
+function explode(p,pt){ const w=WEAPONS[p.wkey]; WOW.boomAt(pt,w.splash,p.a); boomFx(pt,w.splash); glow(pt,0xffb74d,w.splash*2.4,.32); SFX.boom(P?clamp(1.1-P.pos.distanceTo(pt)/45,0,1):0);
   if(P&&P.alive){ const d=P.pos.distanceTo(pt); if(d<14) FX.shake=Math.max(FX.shake,.6*(1-d/14)); }
   for(const b of ACT.slice()){ if(!b.alive) continue; _o2.set(b.pos.x,b.pos.y+.9*b.scale,b.pos.z); const d=_o2.distanceTo(pt); if(d>=w.splash+b.r) continue; const k=1-clamp(d/w.splash,0,1)*.75;
     if(!b.remote&&(b===p.a||!p.visual)){ _o2.sub(pt).normalize(); const self=b===p.a; b.vel.x+=_o2.x*(self?11:8)*k; b.vel.z+=_o2.z*(self?11:8)*k; b.vel.y+=(self?9.5:5)*k; b.ground=false; }
