@@ -39,13 +39,15 @@ const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
   home(){ ensureDay(); const lv=lvOf(G.xp), t=tierOf(G.rw);
     $("me").innerHTML=`<button class="chip" data-a="name">✏️ ${esc(G.name||"이름 정하기")}</button><button class="chip" data-a="diff">🎚️ 난이도: ${["쉬움","보통","어려움"][G.set.diff]}</button><span class="chip">Lv.${lv}</span><span class="chip">🔑 ${G.keys}</span><button class="chip" data-a="rank" style="color:${t.c}">${t.ic} ${t.n} · ${G.rw%TIER_WINS}/${TIER_WINS}승</button>`;
     $("ver").textContent="버전 v"+VER+" · "+G.rec.w+"승 "+G.rec.l+"패"; $("misDot").classList.toggle("hide",!misReady()); $("patchDot").classList.toggle("hide",G.seenVer>=VER); },
-  result(o){ const r=o.r, t=tierOf(G.rw); let h=`<div id="res"><h1 style="color:${o.win?"#ffd740":"#cfd8dc"}">${esc(o.title)}</h1><div>${esc(o.sub)}</div>${o.up?`<div class="rw"><span class="chip pop" style="background:${o.up.c};color:#1a1200;font-size:18px">🎉 등급 상승! ${o.up.ic} ${o.up.n} (🔑 +${KEY_TIER})</span></div>`:""}
-      <div class="rw"><span class="chip">🔑 +${r.keys}</span><span class="chip">✨ 경험치 +${r.xp}</span>${o.rank?`<span class="chip" style="color:${t.c}">${t.ic} ${t.n} · ${G.rw%TIER_WINS}/${TIER_WINS}승</span>`:""}${r.lvUp?`<span class="chip" style="background:#ffd740;color:#222">🎉 레벨 ${r.lvUp}! 🔑 +${r.bonus}</span>`:""}</div>`;
-    if(o.rows) h+=`<table class="sb" style="max-width:420px;margin:0 auto 8px">${o.rows.map((x,i)=>`<tr class="${x.me?"me":""}"><td>${i+1}등</td><td>${esc(x.n)}</td><td>${x.k} 아웃</td></tr>`).join("")}</table>`;
-    else h+=`<div class="rw">${o.lines.map(l=>`<span class="chip">${l[0]} ${l[1]}</span>`).join("")}</div>`;
-    if(o.md) h+=`<div class="rw"><span class="chip">🎖️ 훈장 ${o.md}</span></div>`;
-    h+=`<div class="rowb"><button class="btn y" data-a="again" data-v="${o.again}">${o.again==="lobby"?"방으로 돌아가기":"🔁 한 판 더!"}</button>${o.rank?'<button class="btn" data-a="rank">📊 랭크 보기</button>':''}<button class="btn" data-a="home">홈으로</button></div></div>`;
-    $("hud").classList.add("hide"); $("menu").classList.remove("hide"); UI.home(); UI.panel("결과",h,"result"); if(r.lvUp||o.up) SFX.up(); },
+  result(o){ const r=o.r, t=tierOf(G.rw), md=["🥇","🥈","🥉"]; let d=0; const dl=()=>`style="animation-delay:${(d+=.07).toFixed(2)}s"`;
+    let L=`<h1>${esc(o.title)}</h1><div class="rs">${esc(o.sub)}</div>${o.up?`<div class="rw"><span class="rup" style="background:${o.up.c}">🎉 등급 상승! ${o.up.ic} ${o.up.n} (🔑 +${KEY_TIER})</span></div>`:""}
+      <div class="rw"><div class="rc k" ${dl()}><b>🔑 +<span data-n="${r.keys}">0</span></b>열쇠</div><div class="rc x" ${dl()}><b>✨ +<span data-n="${r.xp}">0</span></b>경험치</div>${r.lvUp?`<div class="rc k" ${dl()}><b>🎉 Lv.${r.lvUp}</b>레벨 업! 🔑 +${r.bonus}</div>`:""}${o.md?`<div class="rc s" ${dl()}><b>${o.md}</b>🎖️ 훈장</div>`:""}${o.rows?"":o.lines.map(l=>`<div class="rc s" ${dl()}><b>${l[1]}</b>${l[0]}</div>`).join("")}</div>
+      ${o.rank?`<div class="rtp"><span style="color:${t.c}">${t.ic} ${t.n}</span><u><s style="width:${G.rw%TIER_WINS/TIER_WINS*100}%;background-color:${t.c}"></s></u><span>${G.rw%TIER_WINS}/${TIER_WINS}승</span></div>`:""}`;
+    const B=`<div class="rowb"><button class="btn y" data-a="again" data-v="${o.again}">${o.again==="lobby"?"방으로 돌아가기":"🔁 한 판 더!"}</button>${o.rank?'<button class="btn" data-a="rank">📊 랭크 보기</button>':''}<button class="btn" data-a="home">홈으로</button></div>`;
+    const cl=(o.win?"win":"lose")+(G.set.gfx>0?" fx":"");
+    const h=o.rows?`<div id="res" class="two ${cl}"><div>${L}</div><div>${o.rows.map((x,i)=>`<div class="pl${x.me?" me":""}" ${dl()}><i>${md[i]||(i+1)+"등"}</i><span>${esc(x.n)}</span><b>${x.k} 아웃</b></div>`).join("")}</div>${B}</div>`:`<div id="res" class="${cl}">${L}${B}</div>`;
+    $("hud").classList.add("hide"); $("menu").classList.remove("hide"); UI.home(); UI.panel("결과",h,"result"); if(r.lvUp||o.up) SFX.up();
+    const ns=document.querySelectorAll("#res [data-n]"), t0=performance.now(), cnt=()=>{ const k=Math.min(1,(performance.now()-t0-250)/650); if(k>0) for(const e of ns) e.textContent=Math.round(e.dataset.n*(1-(1-k)*(1-k))); if(k<1&&ns[0]&&ns[0].isConnected) requestAnimationFrame(cnt); }; cnt(); },
   lobby(){ if(UI.scr!=="lobby") return; const host=NET.isHost(), ps=[{n:G.name+" (나)",h:host}]; let hostId=""; if(!host){ let j=1e18; for(const k in NET.peers){ const p=NET.peers[k]; if(p.j&&p.j<j){ j=p.j; hostId=k; } } }
     for(const k in NET.peers) ps.push({n:NET.peers[k].n,h:k===hostId});
     const cur=NET.cur&&NET.cur.end>Date.now()+4000&&!NET.finished[NET.cur.mid];
