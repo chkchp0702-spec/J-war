@@ -13,7 +13,7 @@ const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
     const ang=Math.atan2(dx*c-dz*s,-dx*s-dz*c)*180/Math.PI, i=UI.indI=(UI.indI+1)%3, el=$("dmgInd").children[i]; el.style.transform="rotate("+ang+"deg)"; UI.ind[i]=1; },
   feed(a,b,ic,me,ca,cb){ const f=$("feed"), d=document.createElement("div"); if(me) d.className=cb==="y"?"me dn":"me"; d.innerHTML=(a?'<b class="'+(ca||"")+'">'+esc(a)+"</b>":"")+"<i>"+ic+'</i><b class="'+(cb||"")+'">'+esc(b)+"</b>"; f.appendChild(d); while(f.children.length>3) f.removeChild(f.firstChild); setTimeout(()=>d.classList.add("out"),4100); setTimeout(()=>{ if(d.parentNode) d.parentNode.removeChild(d); },4500); },
   banner(t,sub,sec){ const b=$("banner"); b.innerHTML=esc(t)+(sub?"<small>"+esc(sub)+"</small>":""); b.classList.remove("s"); void b.offsetWidth; b.classList.add("s"); UI.bT=sec||1.5; },
-  streak(t){ const s=$("streak"); s.textContent="🔥 "+t; s.classList.remove("s"); void s.offsetWidth; s.classList.add("s"); UI.sT=1.6; jingle([880,1175,1568],.06,"square",.12); },
+  streak(t){ const s=$("streak"); s.textContent="🔥 "+t; s.classList.remove("s"); void s.offsetWidth; s.classList.add("s"); UI.sT=1.6; WOW.say(t.replace(/[^가-힣 ]/g,"")); jingle([880,1175,1568],.06,"square",.12); },
   score(l,r,hide){ $("scL").style.display=$("scR").style.display=hide?"none":""; $("scL").textContent=l; $("scR").textContent=r; },
   timer(sec,txt){ const el=$("timer"); if(txt){ if(el.textContent!==txt) el.textContent=txt; return; } const s=Math.max(0,Math.ceil(sec)), v=Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); if(el.textContent!==v) el.textContent=v; },
   board(rows){ $("board").innerHTML=rows.map((r,i)=>`<div class="${r.me?"me":""}"><span>${i+1}. ${esc(r.n)}</span><b>${r.k}</b></div>`).join(""); },
@@ -22,7 +22,7 @@ const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
     /* 흰 잔상 막대: 맞으면 잠깐 멈췄다가 따라 줄어듦(얼마나 깎였는지 보임) */
     { let lg=UI.hL==null?hp:UI.hL; if(hp>=lg){ lg=hp; UI.hD=.35; } else if((UI.hD-=dt)<=0) lg=Math.max(hp,lg-dt*.55); UI.hL=lg; const lw=Math.round(lg*1000)/10; if(UI.hLW!==lw){ UI.hLW=lw; $("hpLag").style.width=lw+"%"; }
       const hc=hp>.5?"":hp>.25?"mid":"low"; if(UI.hC!==hc){ UI.hC=hc; $("hpBox").className=hc; }
-      const ht=""+Math.ceil(P.hp), pw=(P.inv>0?"🛡️":"")+(P.pwD>0?"💥":"")+(P.pwS>0?"⚡":""); if(UI.hTx!==ht){ UI.hTx=ht; $("hpTxt").textContent=ht; } if(UI.hP!==pw){ UI.hP=pw; $("hpPw").textContent=pw; } }
+      const ht=""+Math.ceil(P.hp), pw=(P.inv>0?"🛡️":"")+(P.pwD>0?"💥":"")+(P.pwS>0?"⚡":"")+(P.pwJ>0?"🚀":""); if(UI.hTx!==ht){ UI.hTx=ht; $("hpTxt").textContent=ht; } if(UI.hP!==pw){ UI.hP=pw; $("hpPw").textContent=pw; } }
     $("dashFill").style.width=(100*(1-clamp(P.dashLeft/P.dashCd,0,1)))+"%";
     { const mg=magOf(P.wi), am=P.ammo[P.wi], rl=P.relT>0, at=rl?"<small>장전 중…</small>":am+"<small> / "+mg+"</small>"; if(UI.aT!==at){ UI.aT=at; $("ammoTxt").innerHTML=at; }
       const fr=Math.round(100*clamp((rl?1-P.relT/(P.relFull||1):am/mg)||0,0,1)), ac=rl?"rel":(mg>1&&am<=mg*.25?"low":""); if(UI.aF!==fr){ UI.aF=fr; $("ammoFill").style.width=fr+"%"; } if(UI.aC!==ac){ UI.aC=ac; $("ammoBox").className=ac; } }
@@ -89,6 +89,7 @@ function scrSettings(){ UI.panel("⚙️ 설정",`
   <div class="line"><div class="f"><b>조준 도움</b><small>조준점이 가까운 적 쪽으로 살짝 붙어요</small></div><button class="btn ${G.set.assist?"y":""}" data-a="tog" data-v="assist">${G.set.assist?"켜짐":"꺼짐"}</button></div>
   <div class="line"><div class="f"><b>조준 패드 (왼쪽 위)</b><small>패드를 민 방향으로 화면이 계속 돌아가요</small></div><button class="btn ${G.set.pad?"y":""}" data-a="tog" data-v="pad">${G.set.pad?"켜짐":"꺼짐"}</button></div>
   <div class="line"><div class="f"><b>소리</b></div><button class="btn ${G.set.snd?"y":""}" data-a="tog" data-v="snd">${G.set.snd?"켜짐":"꺼짐"}</button></div>
+  <div class="line"><div class="f"><b>아나운서 목소리</b><small>「더블 아웃!」「매치 포인트!」를 목소리로 (소리가 켜져 있어야 해요)</small></div><button class="btn ${G.set.voice?"y":""}" data-a="tog" data-v="voice">${G.set.voice?"켜짐":"꺼짐"}</button></div>
   <div class="line"><div class="f"><b>배경 음악</b><small>싸울 때 나오는 음악 (소리가 켜져 있어야 해요)</small></div><button class="btn ${G.set.mus?"y":""}" data-a="tog" data-v="mus">${G.set.mus?"켜짐":"꺼짐"}</button></div>
   <div class="line"><div class="f"><b>그래픽</b><small>버벅이면 '가볍게'로 (다음에 켤 때 적용)</small></div><button class="btn" data-a="tog" data-v="gfx">${G.set.gfx?"선명하게":"가볍게"}</button></div>
   ${M.active?"":`<div class="line"><div class="f"><b>기록 모두 지우기</b><small>열쇠·무기·춤·등급이 모두 사라져요</small></div><button class="btn r" data-a="wipe">지우기</button></div>`}`,M.active?"pause2":"settings"); }
@@ -97,8 +98,10 @@ function scrHelp(){ UI.panel("❓ 조작법",`
   <div class="line"><div class="f"><b>📱 휴대폰 · 태블릿</b><small style="font-size:13px;opacity:1;line-height:1.7">왼쪽 화면을 끌면 이동 · 오른쪽 화면을 끌면 둘러보기 · 왼쪽 위 조준 패드로도 조준<br>🔥 발사(누른 채 끌면 조준도 됨) · 점프(공중에서 한 번 더!) · 대시 · 슬라이드 · 🗡️ 검 · 💣 폭탄 · 💃 춤<br>'조준'을 누르면 확대! 저격소총은 한 번 더 누르면 2단계로 더 크게 보여요</small></div></div>
   <div class="line"><div class="f"><b>💻 컴퓨터</b><small style="font-size:13px;opacity:1;line-height:1.7">WASD 이동 · 마우스 조준 · 왼쪽 클릭 발사 · 오른쪽 클릭 확대(저격소총은 휠로 1·2단계)<br>스페이스 점프 · Shift 대시 · C 슬라이드 · F 검 · G 폭탄 · R 장전 · Q 무기 교체 · B 춤(숫자 1~5) · Esc 멈춤</small></div></div>
   <div class="line"><div class="f"><b>🔭 저격 꿀팁</b><small style="font-size:13px;opacity:1;line-height:1.7">조준경을 켜고 <b>멈춰서</b> 쏘면 십자선 한가운데에 정확히 맞아요. 움직이거나 뛰면서 쏘면 빗나가요<br>확대할수록 화면이 천천히 움직여서 머리를 겨누기 쉬워요. 가운데 점이 빨강이면 몸, 노랑이면 머리!<br>조준경 아래에 적까지의 거리가 나와요. 머리는 한 방!</small></div></div>
-  <div class="line"><div class="f"><b>💡 꿀팁</b><small style="font-size:13px;opacity:1;line-height:1.7">머리를 맞히면 피해가 1.6배! · 노란 점프대를 밟으면 높이 날아요<br>4초 동안 안 맞으면 체력이 저절로 차요 · 폭탄을 발밑에 터뜨리면 높이 점프!<br>적을 맞히면 ⭐ 필살기 게이지가 차요 (컴퓨터는 E) · 달리다 슬라이드 → 바로 점프하면 훨씬 멀리 가요 · 적 등 뒤에서 검으로 베면 한 방!</small></div></div>`,"help"); }
-function scrDuel(){ const t=tierOf(G.rw), ic=["🧍","🧑‍🤝‍🧑","👨‍👩‍👦","👨‍👩‍👧‍👦","🖐️"];
+  <div class="line"><div class="f"><b>💡 꿀팁</b><small style="font-size:13px;opacity:1;line-height:1.7">머리를 맞히면 피해가 1.6배! · 노란 점프대를 밟으면 높이 날아요<br>4초 동안 안 맞으면 체력이 저절로 차요 · 폭탄을 발밑에 터뜨리면 높이 점프!<br>🚀 제트팩을 먹으면 점프를 계속 눌러 날 수 있어요 · 적을 맞히면 ⭐ 필살기 게이지가 차요 (컴퓨터는 E) · 달리다 슬라이드 → 바로 점프하면 훨씬 멀리 가요 · 적 등 뒤에서 검으로 베면 한 방!</small></div></div>`,"help"); }
+function scrDuel(party){ if(party){ const ic=["🧍","🧑‍🤝‍🧑","👨‍👩‍👦","👨‍👩‍👧‍👦","🖐️"]; UI.panel("🎲 깜짝 결투",`<div style="text-align:center;font-size:14px">5전 3선승! 2라운드부터 판마다 <b style="color:#ffd740">깜짝 규칙</b>이 하나씩 뽑혀요<br><div class="rowb">${MUTS.map(m=>`<span class="chip">${m.ic} ${m.n}</span>`).join("")}</div><small style="opacity:.75">등급과 승패 기록에는 들어가지 않아요. 마음 편히 즐겨요!</small></div>
+  <div class="modes">${[1,2,3,4,5].map(n=>`<button class="mode" style="width:128px;padding:12px 6px" data-a="pduel" data-v="${n}"><b>${ic[n-1]}</b>${n} 대 ${n}<small>승리 🔑 4 · 패배 🔑 1</small></button>`).join("")}</div>`,"duel"); return; }
+  const t=tierOf(G.rw), ic=["🧍","🧑‍🤝‍🧑","👨‍👩‍👦","👨‍👩‍👧‍👦","🖐️"];
   UI.panel("⚔️ 결투",`<div style="text-align:center;font-size:14px">내 등급 <b style="color:${t.c}">${t.ic} ${t.n}</b> · ${G.rw%TIER_WINS} / ${TIER_WINS}승<br><small style="opacity:.75">9전 5선승제! 먼저 5판을 이기면 승리. 4판을 이기면 매치 포인트! 등급이 오를수록 봇이 똑똑해져요.</small></div>
   <div class="modes">${[1,2,3,4,5].map(n=>`<button class="mode" style="width:128px;padding:12px 6px" data-a="duel" data-v="${n}"><b>${ic[n-1]}</b>${n} 대 ${n}<small>${n===1?"나 혼자 승부":"봇 동료 "+(n-1)+"명과 함께"}</small><small>승리 🔑 ${KEY_WIN[G.set.diff]} · 패배 🔑 ${KEY_LOSE}</small></button>`).join("")}</div>`,"duel"); }
 function scrOnline(code){ UI.panel("🌐 친구와 대결",`<div style="text-align:center">
@@ -113,7 +116,7 @@ function scrPause(){ UI.panel(M.type==="online"?"메뉴 (대결은 계속돼요)
 const UIA = {
   back(){ if(UI.scr==="lobby"){ NET.leave(); UI.showMenu(); } else if(UI.scr==="pause") UIA.resume(); else if(UI.scr==="pause2") scrPause(); else if(UI.scr==="name"&&!G.name) return; else if(UI.scr==="result") UIA.home(); else if(UI.pv) UIA.pvEnd(); else { $("panel").classList.add("hide"); UI.scr="home"; UI.home(); } },
   home(){ if(NET.on) NET.leave(); UI.showMenu(); },
-  duelMenu(){ scrDuel(); }, diff(){ G.set.diff=(G.set.diff+1)%3; save(); UI.home(); toast(["쉬움: 봇이 느긋해요 (승리 🔑 "+KEY_WIN[0]+")","보통: 봇이 피하고 물러나요 (승리 🔑 "+KEY_WIN[1]+")","어려움: 봇이 빠르고 정확해요 (승리 🔑 "+KEY_WIN[2]+")"][G.set.diff]); }, gun(){ startGun(); }, duel(v){ startDuel(+v||1); },
+  duelMenu(){ scrDuel(); }, partyMenu(){ scrDuel(1); }, pduel(v){ startDuel(+v||1,1); }, diff(){ G.set.diff=(G.set.diff+1)%3; save(); UI.home(); toast(["쉬움: 봇이 느긋해요 (승리 🔑 "+KEY_WIN[0]+")","보통: 봇이 피하고 물러나요 (승리 🔑 "+KEY_WIN[1]+")","어려움: 봇이 빠르고 정확해요 (승리 🔑 "+KEY_WIN[2]+")"][G.set.diff]); }, gun(){ startGun(); }, duel(v){ startDuel(+v||1); },
   online(){ scrOnline(""); }, armory(){ scrArmory(); }, dances(){ scrDance(); }, rank(){ scrRank(); }, missions(){ scrMissions(); }, settings(){ scrSettings(); }, patch(){ scrPatch(); UI.home(); }, help(){ scrHelp(); }, name(){ scrName(false); },
   setname(){ const v=$("nameIn").value.trim().slice(0,8); if(!v){ toast("이름을 적어 주세요"); return; } G.name=v; save(); $("panel").classList.add("hide"); UI.scr="home"; UI.home(); if(UI.pendingRoom){ const c=UI.pendingRoom; UI.pendingRoom=""; UIA.enter(c); } },
   buyW(k){ const w=WEAPONS[k]; if(!w||G.own[k]) return; if(G.keys<w.cost){ toast("열쇠가 "+(w.cost-G.keys)+"개 모자라요"); return; } G.keys-=w.cost; G.own[k]=1; save(); SFX.win(); toast("🔓 "+w.n+" 을(를) 열었어요!"); scrArmory(); },
@@ -130,9 +133,9 @@ const UIA = {
   wipe(){ if(UI.wipeT&&Date.now()-UI.wipeT<4000){ localStorage.removeItem(SAVE_KEY); location.reload(); } else { UI.wipeT=Date.now(); toast("정말 지우려면 한 번 더 눌러요"); } },
   pause(){ if(!M.active||UI.scr!=="game") return; if(M.type!=="online") M.paused=true; resetInput(); if(document.exitPointerLock) document.exitPointerLock(); scrPause(); },
   resume(){ M.paused=false; $("panel").classList.add("hide"); UI.scr="game"; lastT=0; },
-  skip(){ if(WOW.cele) M.pt=0; },
+  skip(){ if(WOW.rep) WOW.repEnd(); else if(WOW.cele) M.pt=0; },
   quit(){ const on=M.type==="online"; stopMatch(); if(on) NET.leave(); UI.showMenu(); },
-  again(v){ if(v==="gun") startGun(); else if(v==="lobby"){ if(NET.on){ UI.panel("🌐 대결 방","","lobby"); UI.lobby(); } else UIA.online(); } else startDuel(+v.split(":")[1]||1); },
+  again(v){ if(v==="gun") startGun(); else if(v==="lobby"){ if(NET.on){ UI.panel("🌐 대결 방","","lobby"); UI.lobby(); } else UIA.online(); } else startDuel(+v.split(":")[1]||1,v[0]==="p"); },
   mkroom(){ UIA.enter(String(Math.floor(1000+Math.random()*9000))); },
   joinroom(){ const v=$("roomIn").value.replace(/\D/g,""); if(v.length!==4){ toast("방 번호 4자리를 넣어 주세요"); return; } UIA.enter(v); },
   enter(code){ if(!G.name){ UI.pendingRoom=code; scrName(true); return; } if(!/^https?:/.test(location.protocol)&&!NET.FAKE){ toast("같이 하기는 게임 주소로 열었을 때만 돼요"); return; } NET.joinRoom(code); UI.lmap=UI.lmap||"toy"; UI.panel("🌐 대결 방","","lobby"); UI.lobby(); },

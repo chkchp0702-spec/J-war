@@ -17,7 +17,7 @@ WOW.clear=function(){ for(const s of WOW.glow){ s.t=0; s.m.visible=false; } };
 
 /* ---------- 아웃 연출: 뒤로 붕 날아가다 별가루로 펑 ---------- */
 WOW.onOut=function(t,by,info){ _wv.set(t.pos.x,t.pos.y+1*t.scale,t.pos.z);
-  if(t!==P&&t.av){ let dx=0, dz=0; if(by&&by!==t){ dx=t.pos.x-by.pos.x; dz=t.pos.z-by.pos.z; const l=Math.hypot(dx,dz)||1; dx/=l; dz/=l; }
+  if((t!==P||WOW.rep)&&t.av){ let dx=0, dz=0; if(by&&by!==t){ dx=t.pos.x-by.pos.x; dz=t.pos.z-by.pos.z; const l=Math.hypot(dx,dz)||1; dx/=l; dz/=l; }
     const w=info&&info.w, pw=(w==="launcher"||w==="grenade"||w==="shotgun"||w==="sniper"||w==="knife")?1.5:1; t.fl={x:dx*7*pw,y:6.5*pw,z:dz*7*pw,s:rnd(-1,1)}; t.deadT=.75; }
   glow(_wv,by===P?0xffe082:0xffffff,by===P?5:3,.28); ring(_wv,t.col||0xffffff,by===P?3:2);
   if(t===P){ P.killer=by&&by!==P?by:null; WOW.specT=0; WOW.camOn=false; }
@@ -67,7 +67,7 @@ WOW.startCele=function(winners,win,sec,cb){ winners=winners.slice().sort((a,b)=>
   let pd={id:pick(DANCES).id,g:3}; if(winners.indexOf(P)>=0){ pd={id:"wave",g:2}; for(const d of DANCES){ const g=G.dn[d.id]||0; if(g>pd.g||(g===pd.g&&g>2&&Math.random()<.4)) pd={id:d.id,g}; } }
   WOW.cele={w:winners,win,t:0,fx:0,fw:.4,cx:s.x,cz:s.z,pd}; M.phase="cele"; M.pt=sec; M.celeCb=cb;
   $("hud").classList.add("cine","cele"); document.body.classList.add("cine"); $("skip").classList.remove("hide"); $("spec").classList.add("hide");
-  UI.banner(win?"🏆 승리!":"패배… 다음엔 꼭!","⭐ MVP "+mvp.name+" · "+mvp.kills+" 아웃",sec);
+  UI.banner(win?"🏆 승리!":"패배… 다음엔 꼭!","⭐ MVP "+mvp.name+" · "+mvp.kills+" 아웃",sec); setTimeout(()=>{ if(WOW.cele) WOW.say("엠브이피, "+mvp.name); },900);
   if(win) jingle([523,659,784,1047,784,1047,1319],.1,"square",.13); };
 WOW.celeTick=function(dt){ const c=WOW.cele; if(!c){ M.phase="over"; return; } c.t+=dt;
   for(const a of c.w) if(a.alive&&!a.dance) startDance(a,c.pd.id,c.pd.g,a===c.w[0]&&a!==P?1:0);
@@ -75,7 +75,7 @@ WOW.celeTick=function(dt){ const c=WOW.cele; if(!c){ M.phase="over"; return; } c
   if(c.win){ c.fw-=dt; if(c.fw<=0){ c.fw=rnd(.45,.8); const col=pick([0xff5252,0xffd740,0x69f0ae,0x40c4ff,0xff80ab,0xb388ff]); _wv.set(c.cx+rnd(-7,7),rnd(5,8.5),c.cz+rnd(1.5,5)); burst(_wv,col,12,7,.16,.9,5); glow(_wv,col,5,.4); noise(.12,.1,2400,"bandpass"); tone(rnd(500,900),.2,"sine",.05,200); } }
   M.pt-=dt; if(M.pt<=0){ const cb=M.celeCb; WOW.endCele(); if(cb) cb(); } };
 WOW.endCele=function(){ WOW.cele=null; M.celeCb=null; $("hud").classList.remove("cine","cele"); document.body.classList.remove("cine"); $("skip").classList.add("hide"); };
-WOW.reset=function(){ WOW.intro=null; WOW.cele=null; WOW.slowT=0; WOW.camOn=false; WOW.specTx=""; WOW.kf=0; M.celeCb=null;
+WOW.reset=function(){ WOW.intro=null; WOW.cele=null; WOW.rep=null; $("vsMap").classList.remove("rp"); WOW.slowT=0; WOW.camOn=false; WOW.specTx=""; WOW.kf=0; M.celeCb=null;
   $("hud").classList.remove("cine","spec","cele"); document.body.classList.remove("cine"); $("vsW").classList.add("hide"); $("skip").classList.add("hide"); $("spec").classList.add("hide"); };
 
 /* ---------- 카메라: 시작 비행 · 세리머니 · 아웃된 뒤 관전 (updatePlayer 가 정한 카메라를 덮어씀) ---------- */
@@ -84,6 +84,10 @@ WOW.cam=function(dt){ if(!P||!M.active) return;
     _we.copy(camera.position); _wq.copy(camera.quaternion); const a=it.a0+it.t*.55, u=it.t/it.d;
     camera.position.set(Math.cos(a)*S*.92,lerp(17,11,u),Math.sin(a)*S*.92); camera.lookAt(0,1.5,0); _wq2.copy(camera.quaternion);
     const k=ease((it.t-it.d*.6)/(it.d*.4)); camera.position.lerp(_we,k); camera.quaternion.copy(_wq2).slerp(_wq,k); return; }
+  if(WOW.rep){ const r=WOW.rep, K=r.by, V=r.t; let dx=V.pos.x-K.pos.x, dz=V.pos.z-K.pos.z; const l=Math.hypot(dx,dz)||1; dx/=l; dz/=l; const u=clamp((r.h-r.t0)/(r.t1-r.t0),0,1), fin=r.done;
+    if(fin){ _wo.set(V.pos.x,V.pos.y+1.3,V.pos.z); _wd.set(-dx-dz*.5*r.ang,.4,-dz+dx*.5*r.ang).normalize(); } else { _wo.set(K.pos.x,K.pos.y+1.6,K.pos.z); _wd.set(-dx-dz*.6*r.ang,.62,-dz+dx*.6*r.ang).normalize(); }
+    const D=clamp(rayWorld(_wo,_wd,fin?6.2:5)-.35,1.2,fin?5.8:4.6); _we.copy(_wo).addScaledVector(_wd,D); if(!r.cam){ r.cam=1; WOW.cp.copy(_we); } WOW.cp.lerp(_we,1-Math.exp(-(fin?4.5:8)*dt)); camera.position.copy(WOW.cp);
+    if(fin) camera.lookAt(V.pos.x,V.pos.y+1.1,V.pos.z); else { const q=Math.min(l,6)*(.16+.14*u); camera.lookAt(K.pos.x+dx*q,K.pos.y+1.05+(V.pos.y-K.pos.y)*.2,K.pos.z+dz*q); } return; }
   if(WOW.cele){ const c=WOW.cele, n=c.w.length, ang=Math.sin(c.t*.55)*.6; _wd.set(-Math.sin(ang),.1,-Math.cos(ang)).normalize(); _wo.set(c.cx,1.25,c.cz+.3);
     const want=(3.4+n*.55)*(1+(1-ease(c.t/.9))*.7), D=clamp(rayWorld(_wo,_wd,want+.4)-.4,1.6,want); camera.position.copy(_wo).addScaledVector(_wd,D); camera.lookAt(_wo.x,_wo.y+.38,_wo.z); return; }
   if(!P.alive&&M.phase!==""){ WOW.specT+=dt; const kl=P.killer&&P.killer.alive?P.killer:null; let tg=null, tx="";
@@ -146,3 +150,51 @@ WOW.update=function(dt,now){
     if(WOW.kf>0) WOW.kf=Math.max(0,WOW.kf-dt*2.6); const ko=Math.round(WOW.kf*20)/20; if(ko!==WOW.kfO){ WOW.kfO=ko; $("kfl").style.opacity=ko; }
     if(P.alive&&P.hp<P.maxhp*.3&&M.phase==="play"){ WOW.hbT-=dt; if(WOW.hbT<=0){ WOW.hbT=.72; tone(70,.12,"sine",.3,45); tone(62,.12,"sine",.22,40,.16); } } else WOW.hbT=0; }
   WOW.music(); };
+
+/* ---------- 🎥 결승 장면 다시 보기 (v21): 마지막 4초를 적어 두었다가, 경기를 끝낸 한 방을 밖에서 천천히 다시 보여 줌 ---------- */
+const REC = {n:260,i:0,c:0,fr:[],ev:[],ei:0};
+WOW.recReset=function(){ REC.c=0; REC.i=0; for(const e of REC.ev) e.t=-1; };
+WOW.recTick=function(){ if(M.phase!=="play"||M.freeze>0||M.type==="online"||!P) return; const na=ACT.length; let f=REC.fr[REC.i]; if(!f||f.d.length<na*7) f=REC.fr[REC.i]={t:0,n:0,d:new Float32Array(Math.max(na,12)*7)};
+  f.t=M.t; f.n=na; for(let k=0;k<na;k++){ const a=ACT[k], o=k*7, d=f.d; d[o]=a.pos.x; d[o+1]=a.pos.y; d[o+2]=a.pos.z; d[o+3]=a.yaw; d[o+4]=a.pitch; d[o+5]=a.alive?Math.max(1,a.hp):-1; d[o+6]=a.ground?1:0; }
+  REC.i=(REC.i+1)%REC.n; if(REC.c<REC.n) REC.c++; };
+WOW.recShot=function(k,from,to,p1,p2,p3){ if(WOW.rep||M.phase!=="play"||!M.active||M.type==="online") return; let e=REC.ev[REC.ei]; if(!e) e=REC.ev[REC.ei]={t:-1,k:0,f:V3(),o:V3(),p1:0,p2:0,p3:0}; REC.ei=(REC.ei+1)%220; e.t=M.t; e.k=k; e.f.copy(from); e.o.copy(to); e.p1=p1; e.p2=p2; e.p3=p3; };
+WOW.startRep=function(by,t,w,cb){ const last=REC.c?REC.fr[(REC.i-1+REC.n)%REC.n]:null, first=REC.c?REC.fr[(REC.i-REC.c+REC.n*2)%REC.n]:null;
+  if(!by||!t||by===t||REC.c<25||Math.abs((M.lastKt||0)-last.t)>.4||ACT.indexOf(by)<0||ACT.indexOf(t)<0||!P){ cb(); return; }
+  WOW.endIntro(); WOW.slowT=0; HS.t=0; resetInput(); for(const p of PROJ) fxG.remove(p.m); PROJ.length=0; for(const a of ACT){ a.dance=null; a.fl=null; }
+  if(!P.av){ P.av=makeAvatar({col:PCOL,wkey:P.wkey,name:P.name,lcol:"#fff"}); actG.add(P.av.g); }
+  const t1=last.t, t0=Math.max(first.t,t1-1.9); WOW.rep={by,t,w,cb,t0,t1,h:t0,hold:0,done:false,cam:0,ang:Math.random()<.5?1:-1}; M.phase="replay";
+  $("hud").classList.add("cine"); document.body.classList.add("cine"); $("skip").classList.remove("hide"); $("banner").classList.remove("s"); UI.bT=0;
+  const vm=$("vsMap"); vm.classList.add("rp"); vm.innerHTML="<i>●</i> 🎥 결승 장면 다시 보기<small>"+esc(by.name)+" ▶ "+esc(t.name)+"</small>"; $("vs").innerHTML=""; $("vsW").classList.remove("hide","out"); tone(300,.25,"sine",.12,900); };
+WOW.repEnd=function(){ const r=WOW.rep; if(!r) return; WOW.rep=null; $("vsMap").classList.remove("rp"); $("vsW").classList.add("hide"); $("hud").classList.remove("cine"); document.body.classList.remove("cine"); $("skip").classList.add("hide");
+  for(const a of ACT){ a.fl=null; a.deadT=0; a.vel.set(0,0,0); } r.cb(); };
+WOW.repTick=function(dt){ const r=WOW.rep; if(!r){ M.phase="over"; M.pt=0; return; }
+  if(r.done){ r.hold-=dt; if(r.hold<=0) WOW.repEnd(); return; }
+  const h0=r.h; r.h=Math.min(r.t1,r.h+dt*.5); let f=null, g=null; for(let k=1;k<=REC.c;k++){ const q=REC.fr[(REC.i-k+REC.n*2)%REC.n]; if(q.t<=r.h){ f=q; break; } g=q; } if(!f){ f=g; g=null; } if(!f){ WOW.repEnd(); return; }
+  const u=g&&g.t>f.t?clamp((r.h-f.t)/(g.t-f.t),0,1):0, n=Math.min(f.n,ACT.length), sd=Math.max(dt,.001);
+  for(let k=0;k<n;k++){ const a=ACT[k], o=k*7, d=f.d, e=g&&g.n>k?g.d:d; let x=lerp(d[o],e[o],u), y=lerp(d[o+1],e[o+1],u), z=lerp(d[o+2],e[o+2],u), dy=e[o+3]-d[o+3]; while(dy>Math.PI) dy-=6.2832; while(dy<-Math.PI) dy+=6.2832;
+    const al=d[o+5]>0; if(a.alive&&!al&&a.av&&a!==r.t){ _wv.set(a.pos.x,a.pos.y+1,a.pos.z); WOW.poof(_wv,a.col||0xffffff); }
+    if(al){ a.vel.set((x-a.pos.x)/sd,0,(z-a.pos.z)/sd); if(a.vel.length()>30) a.vel.set(0,0,0); a.pos.set(x,y,z); a.yaw=d[o+3]+dy*u; a.pitch=lerp(d[o+4],e[o+4],u); a.hp=d[o+5]; a.ground=d[o+6]>0; a.inv=0; a.slowT=0; } else { a.deadT=0; a.vel.set(0,0,0); }
+    a.alive=al; a.dance=null; }
+  for(const e of REC.ev){ if(e.t>h0&&e.t<=r.h){ if(e.k) laserBeam(e.f,e.o,e.p1,e.p2,(e.p3||.2)*2); else tracer(e.f,e.o,e.p1,e.p2,(e.p3||.1)*2); if(volAt(e.f)>0) noise(.05,.12,2400); } }
+  if(r.h>=r.t1){ r.done=true; r.hold=1.05; const t=r.t; t.alive=false; t.hp=0; t.vel.set(0,0,0); _wv.set(t.pos.x,t.pos.y+1,t.pos.z); burst(_wv,t.col||0xffffff,14,7,.24,.9,14); if(r.w==="launcher"||r.w==="grenade"){ boomFx(_wv,3.5); SFX.boom(.7); }
+    const pk=P.killer, kf=WOW.kf; WOW.onOut(t,r.by,{w:r.w}); P.killer=pk; WOW.kf=kf; SFX.kill(); SFX.thump(); } };
+
+/* ---------- 🎲 깜짝 규칙 (깜짝 결투) ---------- */
+const SKY = {team:"sky",name:"☄️ 폭탄 비",pos:V3(),kills:0,streak:0,dmgMul:1};
+WOW.mutOff=function(){ if(!M.mut) return; W.grav=MAPS[M.map].grav;
+  for(const a of ACT){ a.hr=1; if(a.av) a.av.headG.scale.setScalar(1); if(a.sp0){ a.speed=a.sp0; a.sp0=0; } if(a.wk0){ a.wkey=a.wk0; a.wk0=null; a.pref=PREF[a.wkey]||11; a.ammo=WEAPONS[a.wkey].mag; a.relT=0; } }
+  if(P&&P.eq0){ P.eq=P.eq0; P.eq0=null; P.wi=0; P.wkey=P.eq[0]; P.relT=0; P.bq=0; P.ammo=[magOf(0),magOf(1)]; I.zoom=false; buildVM(P.wkey); UI.weapon(); } M.mut=null; };
+WOW.mutOn=function(){ WOW.mutOff(); let m; do{ m=pick(MUTS); }while(m.id===M.mutLast); M.mutLast=m.id; M.mut=m; M.rainT=1.5; let sub=m.d;
+  if(m.id==="moon") W.grav=MAPS[M.map].grav*.4;
+  else if(m.id==="head"){ for(const a of ACT){ a.hr=2; if(a.av) a.av.headG.scale.setScalar(1.9); } }
+  else if(m.id==="fast"){ for(const a of ACT){ a.sp0=a.speed; a.speed*=1.5; } }
+  else if(m.id==="same"){ const k=pick(["sniper","rainbow","minigun","launcher","shotgun","burst"]); sub="이번 판은 모두 "+WEAPONS[k].ic+" "+WEAPONS[k].n+"!";
+    for(const a of ACT){ if(a.isBot){ a.wk0=a.wkey; a.wkey=k; a.pref=PREF[k]||11; a.ammo=WEAPONS[k].mag; a.relT=0; } }
+    P.eq0=P.eq; P.eq=[k,k]; P.wi=0; P.wkey=k; P.relT=0; P.bq=0; P.ammo=[magOf(0),magOf(1)]; I.zoom=false; buildVM(k); UI.weapon(); }
+  return sub; };
+WOW.rainDrop=function(){ const al=ACT.filter(a=>a.alive); if(!al.length) return; const t=pick(al), L=W.S-1.5, x=clamp(t.pos.x+rnd(-4.5,4.5),-L,L), z=clamp(t.pos.z+rnd(-4.5,4.5),-L,L);
+  SKY.pos.set(x,0,z); _wv.set(x,.08,z); ring(_wv,0xff1744,3.2); _wv.y=17; spawnProj(SKY,"grenade",_wv.clone(),V3(0,-1,0),false,.5); };
+
+/* ---------- 📣 아나운서 목소리 (기기에 들어 있는 한국어 목소리로 읽음. 없으면 조용히 넘어감) ---------- */
+WOW.say=function(t){ if(!G.set.snd||!G.set.voice||!t) return; try{ const S=window.speechSynthesis; if(!S||!window.SpeechSynthesisUtterance) return; S.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang="ko-KR"; u.rate=1.2; u.pitch=1.15; S.speak(u); }catch(e){} };
+document.addEventListener("click",function prime(){ document.removeEventListener("click",prime); try{ if(G.set.snd&&G.set.voice&&window.speechSynthesis){ const u=new SpeechSynthesisUtterance(" "); u.volume=0; speechSynthesis.speak(u); } }catch(e){} });

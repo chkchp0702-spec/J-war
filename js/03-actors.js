@@ -44,7 +44,7 @@ function hostile(a,b){ return a!==b && a.team!==b.team; }
 function eyeOf(a,out){ return out.set(a.pos.x,a.pos.y+1.52*a.scale,a.pos.z); }
 function dirFrom(yaw,pitch,out){ const cp=Math.cos(pitch); return out.set(-Math.sin(yaw)*cp,Math.sin(pitch),-Math.cos(yaw)*cp); }
 
-function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false;
+function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)&&!WOW.rep){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false;
       if(a.fl){ const f=a.fl; f.y-=20*dt; v.g.position.x+=f.x*dt; v.g.position.z+=f.z*dt; v.g.position.y=Math.max(a.pos.y,v.g.position.y+f.y*dt); v.g.rotation.x-=dt*11; v.g.rotation.z+=dt*6*f.s; v.g.scale.setScalar(a.scale*clamp(a.deadT/.3,.25,1));   /* v20: 뒤로 붕 날아가다 별가루로 펑 */
         if(a.deadT<=0){ _fp.copy(v.g.position); _fp.y+=.8; WOW.poof(_fp,a.col||0xffffff); a.fl=null; v.g.visible=false; } }
       else { const k=1-a.deadT/.6; v.g.rotation.x=Math.min(1.5,k*2.4); v.g.position.y=a.pos.y-Math.max(0,k-.7)*2.5; } } else v.g.visible=false; return; }
@@ -121,6 +121,7 @@ function hitFeedback(t,amt,info){ if(P&&!(P.supT>0)) P.sup=Math.min(100,P.sup+am
 function damage(t,amt,by,info){ info=info||{}; if(!t.alive) return;
   if(t.remote){ if(by===P&&!(t.inv>0)&&M.phase==="play"){ NET.send({t:"hit",to:t.id,d:Math.round(amt*10)/10,h:info.head?1:0,w:info.w||"",s:info.slow||0}); hitFeedback(t,amt,info); } return; }
   if(t.inv>0||M.phase!=="play") return;
+  if(M.mut&&M.mut.id==="one") amt=999;   /* 깜짝 규칙: 한 방 승부 */
   if(t===P&&by&&by.isBot) amt*=M.botDmg||1; else if(M.type==="gun"&&t.isBot&&by&&by.isBot) amt*=.5;
   t.hp-=amt; t.hurtT=.14; t.regenT=t===P?5.5:4;
   if(t.isBot&&!t.melee&&by&&Math.random()<.2+t.skill*.5){ t.strafe=-t.strafe; t.strafeT=rnd(.4,1.1); t.dodgeT=.24; if(t.ground&&Math.random()<.3) t.vel.y=8.4; }   /* 맞으면 옆으로 휙 피함 */ t.lastBy=by; if(info.slow) t.slowT=Math.max(t.slowT,info.slow);
@@ -195,11 +196,11 @@ function updateProj(dt){ for(const k in NADE_GAP) if(NADE_GAP[k]>0) NADE_GAP[k]-
 /* 하트(체력) 줍기 — 로봇 웨이브 */
 function dropHeart(pos){ const m=new THREE.Mesh(UNIT,matB(0x69f0ae)); m.scale.set(.5,.5,.5); m.position.set(pos.x,.6,pos.z); fxG.add(m); const c=new THREE.Mesh(UNIT,matB(0xffffff)); c.scale.set(1.2,.35,.35); m.add(c); const c2=c.clone(); c2.scale.set(.35,1.2,.35); m.add(c2); PICK.push({m,t:14}); }
 /* 맵에 나타나는 강화 아이템 (먼저 먹는 사람이 임자) */
-const POWER = {dmg:{c:0xff5252,ic:"💥",n:"2배 피해 8초"},spd:{c:0xffea00,ic:"⚡",n:"번개 발 8초"},shd:{c:0x40c4ff,ic:"🛡️",n:"방패 +50"}};
+const POWER = {dmg:{c:0xff5252,ic:"💥",n:"2배 피해 8초"},spd:{c:0xffea00,ic:"⚡",n:"번개 발 8초"},jet:{c:0xb388ff,ic:"🚀",n:"제트팩 8초 — 점프를 계속 눌러 날아요!"},shd:{c:0x40c4ff,ic:"🛡️",n:"방패 +50"}};
 function dropPower(){ const type=pick(Object.keys(POWER)), d=POWER[type], S=W.S*.72, s=safeSpot(rnd(-S,S),rnd(-S,S)); const m=new THREE.Mesh(UNIT,matB(d.c)); m.scale.set(.6,.6,.6); m.position.set(s.x,.7,s.z); fxG.add(m);
   const l=makeLabel(d.ic,"#fff"); l.scale.set(4.4,1.1,1); l.position.y=1.6; m.add(l); if(G.set.gfx>0){ const bc=new THREE.Mesh(pillarGeo(),pillarMat(d.c)); bc.scale.set(.75,2.6,.75); bc.position.y=3.6; m.add(bc); } PICK.push({m,t:25,type}); burst(m.position,d.c,8,3,.15,.6,-2); }
 function takePick(p){ const d=POWER[p.type]; if(!d){ P.hp=Math.min(P.maxhp,P.hp+35); SFX.coin(); floatText(p.m.position,"+35 ❤️","#69f0ae",20,.9); return; }
-  if(p.type==="dmg") P.pwD=8; else if(p.type==="spd") P.pwS=8; else P.hp=Math.min(P.maxhp+50,P.hp+50); SFX.up(); UI.banner(d.ic+" "+d.n,"",1.1); }
+  if(p.type==="dmg") P.pwD=8; else if(p.type==="spd") P.pwS=8; else if(p.type==="jet") P.pwJ=8; else P.hp=Math.min(P.maxhp+50,P.hp+50); SFX.up(); UI.banner(d.ic+" "+d.n,"",1.1); }
 function updatePicks(dt){ for(let i=PICK.length-1;i>=0;i--){ const p=PICK[i]; p.t-=dt; p.m.rotation.y+=dt*3; p.m.position.y=.6+Math.sin(p.t*4)*.12;
     const got=P&&P.alive&&Math.hypot(P.pos.x-p.m.position.x,P.pos.z-p.m.position.z)<1.3&&P.pos.y<1.6;
     if(got) takePick(p);

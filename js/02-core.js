@@ -8,7 +8,7 @@ const V3 = (x,y,z) => new THREE.Vector3(x||0,y||0,z||0);
 /* ---------- 저장 ---------- */
 const SAVE_KEY = "jwar-save-1";
 function defSave(){ return {sv:12,name:"",keys:0,xp:0,rw:0,own:{pistol:1,rifle:1},eq:["rifle","pistol"],dn:{},rec:{w:0,l:0,cur:0,best:0,m:{}},hist:[],
-  best:{kills:0},stat:{k:0,hs:0,win:0,games:0},wk:{},day:"",dayc:{},mis:[],set:{sens:1,scope:1,auto:TOUCH?1:0,assist:TOUCH?1:0,pad:TOUCH?1:0,snd:1,mus:1,gfx:1,diff:1},id:Math.random().toString(36).slice(2,10),seenVer:0}; }
+  best:{kills:0},stat:{k:0,hs:0,win:0,games:0},wk:{},day:"",dayc:{},mis:[],set:{sens:1,scope:1,auto:TOUCH?1:0,assist:TOUCH?1:0,pad:TOUCH?1:0,snd:1,mus:1,voice:1,gfx:1,diff:1},id:Math.random().toString(36).slice(2,10),seenVer:0}; }
 let G = defSave();
 try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null"); if(s){ const d=defSave(), old=(s.sv||0)<12; G=Object.assign(d,s); G.set=Object.assign(defSave().set,s.set||{}); G.best=Object.assign({kills:0},s.best||{}); G.stat=Object.assign({k:0,hs:0,win:0,games:0},s.stat||{}); G.rec=Object.assign(defSave().rec,s.rec||{}); G.rec.m=G.rec.m||{};
     if(old){ /* v12: 코인 → 열쇠, 옛 총 정리, 등급은 브론즈부터 */
@@ -217,7 +217,7 @@ const _hb = {x0:0,x1:0,y0:0,y1:0,z0:0,z1:0};
 function rayActor(o,d,a,mag){ const s=a.scale||1, w=.4*s*mag, hc=a.hsc||1; let best=-1, head=false;
   _hb.x0=a.pos.x-w; _hb.x1=a.pos.x+w; _hb.z0=a.pos.z-w; _hb.z1=a.pos.z+w; _hb.y0=a.pos.y; _hb.y1=a.pos.y+1.36*s*hc;
   const tb=rayBox(o,d,_hb); if(tb>=0) best=tb;
-  const hx=a.pos.x-o.x, hy=a.pos.y+1.6*s*hc-o.y, hz=a.pos.z-o.z, r=.3*s*mag, tc=hx*d.x+hy*d.y+hz*d.z;
+  const hx=a.pos.x-o.x, hy=a.pos.y+(a.hr>1?1.75:1.6)*s*hc-o.y, hz=a.pos.z-o.z, r=.3*s*mag*(a.hr||1), tc=hx*d.x+hy*d.y+hz*d.z;
   if(tc>0){ const d2=hx*hx+hy*hy+hz*hz-tc*tc; if(d2<r*r){ const th=tc-Math.sqrt(r*r-d2); if(best<0||th<best+.25){ best=Math.max(0,th); head=true; } } }
   return best<0?null:{t:best,head}; }
 
@@ -225,14 +225,14 @@ function rayActor(o,d,a,mag){ const s=a.scale||1, w=.4*s*mag, hc=a.hsc||1; let b
 const FX = {tr:[],lz:[],lf:[],pt:[],fl:[],ex:[],mk:[],mi:0,shake:0};
 const HS = {t:0}; function hitStop(s){ HS.t=Math.max(HS.t,s); }   /* 순간 멈춤(손맛) */
 const _v1 = V3(), _v2 = V3(), _v3 = V3();
-function tracer(from,to,col,w,life){ let t=FX.tr.find(x=>x.t<=0);
+function tracer(from,to,col,w,life){ WOW.recShot(0,from,to,col,w,life); let t=FX.tr.find(x=>x.t<=0);
   if(!t){ if(FX.tr.length>48) return; const m=new THREE.Mesh(UNIT,new THREE.MeshBasicMaterial({color:col,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})); fxG.add(m); t={m,t:0,life:.1}; FX.tr.push(t); }
   const len=from.distanceTo(to); t.m.material.color.setHex(col); t.m.position.copy(from).add(to).multiplyScalar(.5); t.m.lookAt(to); t.m.scale.set(w||.04,w||.04,len); t.m.visible=true; t.life=t.t=life||.1; }
 /* 무지개 레이저 빛줄기: 하얀 심 + 색 빛 + 바깥 은은한 빛(3겹, 더하기 빛) · 맞은 곳 번쩍 */
 const LCYL = new THREE.CylinderGeometry(1,1,1,10,1,true); LCYL.rotateX(Math.PI/2);
 const LFLR = new THREE.OctahedronGeometry(1,0);
 function laserMat(){ return new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}); }
-function laserBeam(from,to,hue,w,life){ let b=FX.lz.find(x=>x.t<=0);
+function laserBeam(from,to,hue,w,life){ WOW.recShot(1,from,to,hue,w,life); let b=FX.lz.find(x=>x.t<=0);
   if(!b){ if(FX.lz.length>40) return; b={t:0,life:.2,w:.05,ms:[]}; for(let i=0;i<3;i++){ const m=new THREE.Mesh(LCYL,laserMat()); fxG.add(m); b.ms.push(m); } FX.lz.push(b); }
   const len=from.distanceTo(to); _v2.copy(from).add(to).multiplyScalar(.5);
   b.ms.forEach((m,i)=>{ m.position.copy(_v2); m.lookAt(to); m.scale.z=len; m.visible=i<2||G.set.gfx>0; });
