@@ -233,12 +233,18 @@ function botCover(b,t){ b.covOn=false; if(b.robot||b.melee||b.skill<=.3||!b.grou
     _gp.set(b.pos.x,b.pos.y+.6,b.pos.z); _gs.set(Math.sin(an),0,Math.cos(an)); if(rayWorld(_gp,_gs,r+.6)<r+.6) continue;          /* 그 자리까지 막힘 없이 갈 수 있나 */
     let hid=true; for(const h of [1.5,.7]){ _gp.set(cx,b.pos.y+h*b.scale,cz); _gs.set(t.pos.x-cx,ey-_gp.y,t.pos.z-cz); const d=_gs.length(); _gs.multiplyScalar(1/d); if(rayWorld(_gp,_gs,d)>=d-.05){ hid=false; break; } }
     if(hid){ b.covOn=true; b.cvx=cx; b.cvz=cz; b.covs=(b.covs||0)+1; return; } } }
+/* 봇 협공: 같은 편 둘이 한 상대를 같이 보고 있으면, 서로 반대쪽으로 돌아 양옆에서 다가감(상대를 가운데 두고 100도쯤 벌어질 때까지).
+   양옆에 이미 같은 편이 있는 가운데 봇은 그대로. b.flk = 돌 방향(+1/-1/0) */
+function botFlank(b,t){ b.flk=0; if(!t||!b.see||b.melee||b.robot||b.skill<=.3) return; const ab=Math.atan2(b.pos.x-t.pos.x,b.pos.z-t.pos.z); let lo=9, hi=9;
+  for(const a of ACT){ if(a===b||!a.alive||!a.isBot||a.team!==b.team||a.target!==t||a.melee) continue; let d=ab-Math.atan2(a.pos.x-t.pos.x,a.pos.z-t.pos.z); while(d>Math.PI) d-=6.2832; while(d<-Math.PI) d+=6.2832;
+    if(d>=0){ if(d<hi) hi=d; } else if(-d<lo) lo=-d; }
+  const L=1.75; if(hi<L&&lo>=L) b.flk=1; else if(lo<L&&hi>=L) b.flk=-1; }
 function botPickTarget(b){ let best=null, bd=1e9; for(const a of ACT){ if(!a.alive||!hostile(b,a)) continue; const d=b.pos.distanceTo(a.pos)*(a===b.target?.8:1); if(d<bd){ bd=d; best=a; } } return best; }
 function updateBot(b,dt){ if(!b.alive) return; const frozen=M.freeze>0||M.phase!=="play";
   if(b.slowT>0) b.slowT-=dt; if(b.inv>0) b.inv-=dt;
   b.think-=dt; if(b.think<=0){ b.think=.14+Math.random()*.08; b.target=botPickTarget(b); const t=b.target; let see=false;
     if(t){ eyeOf(b,_be); _bt.set(t.pos.x,t.pos.y+1.3*t.scale*(t.hsc||1),t.pos.z).sub(_be); const d=_bt.length(); _bt.multiplyScalar(1/d); see=d<(b.sight||60)&&rayWorld(_be,_bt,d)>=d-.05; }
-    if(see){ if(!b.see) b.seeT=0; b.last.copy(t.pos); b.hasLast=true; } b.see=see; }
+    if(see){ if(!b.see) b.seeT=0; b.last.copy(t.pos); b.hasLast=true; } b.see=see; botFlank(b,t); }
   const t=b.target; if(b.dodgeT>0) b.dodgeT-=dt; if(b.regenT>0) b.regenT-=dt; else if(!b.robot&&b.hp<b.maxhp) b.hp=Math.min(b.maxhp,b.hp+6*dt);
   let wx=0, wz=0, sp=b.speed*(b.slowT>0?.5:1)*(b.dodgeT>0?2.3:1);
   if(t&&!frozen){ const dx=t.pos.x-b.pos.x, dz=t.pos.z-b.pos.z, dist=Math.hypot(dx,dz)||.01; b.seeT+=dt;
@@ -247,8 +253,9 @@ function updateBot(b,dt){ if(!b.alive) return; const frozen=M.freeze>0||M.phase!
     if(b.melee){ if(dist>1.2*b.scale+.4){ if(b.see&&dist<4){ wx=dx/dist; wz=dz/dist; } else if(path){ wx=_mv.x; wz=_mv.z; } }
       b.mcd-=dt; if(dist<1.25*b.scale+.75&&Math.abs(t.pos.y-b.pos.y)<2.2*b.scale&&b.mcd<=0){ b.mcd=b.melee.cd; b.kick=1; damage(t,b.melee.dmg,b,{w:"melee"}); } }
     else if(b.covOn&&b.relT>0){ const cx=b.cvx-b.pos.x, cz=b.cvz-b.pos.z, cd=Math.hypot(cx,cz); if(cd>.35){ wx=cx/cd; wz=cz/cd; } }   /* 장전하는 동안 벽 뒤로 */
-    else if(b.see){ b.strafeT-=dt; if(b.strafeT<=0||b.wall){ b.strafe=-b.strafe; b.strafeT=rnd(.7,2.2); }
-      const px=-dz/dist*b.strafe, pz=dx/dist*b.strafe; let f=0; if(dist>b.pref+3) f=1; else if(dist<b.pref-3) f=-.8; if(b.hp<b.maxhp*.3&&b.skill>.3&&!b.robot) f=-1;   /* 체력이 적으면 물러나서 회복 */
+    else if(b.see){ if(b.flkOff>0) b.flkOff-=dt; const fl=b.flk&&!(b.flkOff>0)&&!b.wall; if(b.flk&&b.wall) b.flkOff=1.5;   /* 벽에 막히면 잠깐 협공을 쉼 */
+      if(fl){ b.strafe=b.flk; b.strafeT=.6; b.flks=(b.flks||0)+dt; } else{ b.strafeT-=dt; if(b.strafeT<=0||b.wall){ b.strafe=-b.strafe; b.strafeT=rnd(.7,2.2); } }
+      const sw=fl?1:.75, px=-dz/dist*b.strafe*sw/.75, pz=dx/dist*b.strafe*sw/.75; let f=0; if(dist>b.pref+3) f=1; else if(dist<b.pref-3) f=-.8; if(b.hp<b.maxhp*.3&&b.skill>.3&&!b.robot) f=-1;   /* 체력이 적으면 물러나서 회복 */
       wx=px*.75+dx/dist*f; wz=pz*.75+dz/dist*f; if(f>0&&path){ wx=px*.5+_mv.x; wz=pz*.5+_mv.z; }
       b.jumpT-=dt; if(b.jumpT<=0&&b.ground){ b.jumpT=rnd(2.5,7); if(b.skill>.3) b.vel.y=8.4; } }
     else if(path){ wx=_mv.x; wz=_mv.z; }
