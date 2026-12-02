@@ -51,9 +51,9 @@ function spawnPlayer(x,z,yaw,team){ P=newActor({noAv:true,isPlayer:true,id:G.id,
   placeActor(P,x,z,yaw); P.ammo=[magOf(0),magOf(1)]; P.wkey=P.eq[0]; buildVM(P.wkey); camera.fov=baseFov(); camera.updateProjectionMatrix(); UI.weapon(); return P; }
 function placeActor(a,x,z,yaw){ const s=safeSpot(x,z); a.pos.set(s.x,0,s.z); a.vel.set(0,0,0); a.yaw=yaw||0; a.pitch=0; a.hp=a.maxhp; a.alive=true; a.slowT=0; a.hurtT=0; a.streak=a.streak||0; a.dance=null;
   if(a.remote){ a.tx=s.x; a.ty=0; a.tz=s.z; a.tyaw=a.yaw; a.tp=0; } if(a.isBot){ a.ammo=WEAPONS[a.wkey].mag; a.relT=0; a.see=false; a.hasLast=false; a.cool=rnd(.3,.8); }
-  if(a===P){ P.ammo=[magOf(0),magOf(1)]; P.relT=0; P.cool=0; P.dashLeft=0; P.dashT=0; I.zoom=false; } }
+  if(a===P){ P.ammo=[magOf(0),magOf(1)]; P.mk=null; P.relT=0; P.cool=0; P.dashLeft=0; P.dashT=0; I.zoom=false; } }
 function magOf(i){ return Math.round(WEAPONS[P.eq[i]].mag*P.magMul); }
-function reload(){ if(!P||!P.alive||P.relT>0||P.ammo[P.wi]>=magOf(P.wi)) return; P.relT=WEAPONS[P.eq[P.wi]].rel*P.relMul; P.relFull=P.relT; SFX.reload(); I.zoom=false; }
+function reload(){ if(!P||!P.alive||P.relT>0||P.ammo[P.wi]>=magOf(P.wi)) return; P.relT=WEAPONS[P.eq[P.wi]].rel*P.relMul; P.relFull=P.relT; P.mk=null; SFX.reload(); I.zoom=false; }
 function swapWeapon(to){ if(!P||!P.alive) return; const n=to>=0?to:1-P.wi; if(n===P.wi) return; P.wi=n; P.wkey=P.eq[n]; P.relT=0; P.swT=.28; P.bq=0; I.zoom=false; buildVM(P.wkey); SFX.click(); UI.weapon(); }
 const _pd = V3(), _po = V3();
 function aimCheck(){ I.onTarget=false; if(!P||!P.alive) return; const w=WEAPONS[P.wkey]; dirFrom(P.yaw,P.pitch,_pd); let t=rayWorld(camera.position,_pd,w.range);

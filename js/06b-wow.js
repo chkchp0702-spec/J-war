@@ -26,7 +26,11 @@ WOW.poof=function(pos,col){ burst(pos,col,8,6,.2,.7,9); burst(pos,0xffffff,5,4,.
   const v=volAt(pos); if(v>.15) tone(880,.09,"sine",.09*v,1700); };
 
 /* ---------- 🎖️ 훈장 ---------- */
-WOW.medal=function(id,count){ const d=MEDALS[id]; if(!d||!M.active) return; if(count){ M.md=(M.md||0)+1; G.md=G.md||{}; G.md[id]=(G.md[id]||0)+1; }
+WOW.mdTot=function(){ let n=0; for(const k in (G.md||{})) n+=G.md[k]|0; return n; };
+WOW.mdAdd=function(id){ G.md=G.md||{}; if(G.mdr==null) G.mdr=Math.floor(WOW.mdTot()/MD_KEY);   /* 옛 저장: 이미 모은 훈장은 열쇠로 안 바꿈 */
+  M.md=(M.md||0)+1; G.md[id]=(G.md[id]||0)+1; const r=Math.floor(WOW.mdTot()/MD_KEY);
+  if(r>G.mdr){ G.keys+=r-G.mdr; G.mdr=r; save(); setTimeout(()=>{ toast("🎖️ 훈장 "+r*MD_KEY+"개 모음! 🔑 +1"); jingle([784,988,1319]); },900); } };
+WOW.medal=function(id,count){ const d=MEDALS[id]; if(!d||!M.active) return; if(count) WOW.mdAdd(id);
   const box=$("medals"), el=document.createElement("div"); el.className="md"+(id==="final"||id==="clutch"||id==="revenge"?" big":""); el.innerHTML="<b>"+d[0]+"</b>"+d[1]; box.appendChild(el);
   while(box.children.length>4) box.removeChild(box.firstChild); tone(1250,.07,"triangle",.1,1900); tone(1900,.1,"sine",.07,2500,.06);
   setTimeout(()=>el.classList.add("out"),1900); setTimeout(()=>{ if(el.parentNode) el.parentNode.removeChild(el); },2300); };
@@ -37,7 +41,9 @@ WOW.medals=function(t,info,first){ if(!P) return; const L=[], w=info.w, d=Math.h
   if(w==="knife") L.push(info.head?"back":"blade"); else if(info.head) L.push("head");
   if(info.rf) L.push("mirror"); if(w==="grenade"||w==="launcher") L.push("boom");
   if(d>38&&w!=="knife") L.push("long"); if(P.alive&&!P.ground) L.push("air"); if(P.slideT>0) L.push("slide"); if(P.alive&&P.hp<25) L.push("close");
-  for(const id of L){ M.md=(M.md||0)+1; G.md=G.md||{}; G.md[id]=(G.md[id]||0)+1; }
+  if(w==="sniper"&&!I.zoom) L.push("noscope"); if(P.dashT>0&&w!=="knife") L.push("dash");
+  const wd=WEAPONS[w], am=P.ammo[P.wi], k=P.mk; if(wd&&!wd.proj&&w!=="knife"&&w===P.wkey){ if(k&&k.w===w&&k.wi===P.wi&&am<k.am) L.push("mag2"); P.mk={w,wi:P.wi,am}; } else P.mk=null;   /* 장전하면 총알이 늘어나서 끊김 */
+  for(const id of L) WOW.mdAdd(id);
   L.slice(0,4).forEach((id,i)=>setTimeout(()=>WOW.medal(id),i*160)); };
 
 /* ---------- 🐢 슬로 모션 (라운드의 마지막 한 방) ---------- */
