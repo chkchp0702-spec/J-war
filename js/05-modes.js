@@ -17,7 +17,7 @@ function beginMatch(type,map){ clearActors(); clearFX(); buildMap(map); Object.a
   resetInput(); UI.mp(0,0); UI.showGame(); }
 function stopMatch(){ WOW.reset(); M.active=false; M.paused=false; M.phase=""; resetInput(); if(document.exitPointerLock) document.exitPointerLock(); }
 function onKillCommon(t,by,info){ const first=!M.fb; M.fb=1; M.lastBy=by; M.lastT=t; M.lastW=info.w||""; M.lastKt=M.t; { const fc=x=>x===P?"y":(P&&x.team===P.team?"l":"r"); UI.feed(by?by.name:"",t.name,info.w&&WEAPONS[info.w]?WEAPONS[info.w].ic:"💥",by===P||t===P,by?fc(by):"",fc(t)); }
-  if(by===P){ if(info.w==="knife") bump("knife",1); if(WKEYS.indexOf(info.w)>=0){ G.wk[info.w]=(G.wk[info.w]||0)+1; if(STAR_AT.indexOf(G.wk[info.w])>=0) toast(WEAPONS[info.w].n+" 숙련도 ★"+stars(info.w)+" 달성!"); } if(P.supT<=0) P.sup=Math.min(100,P.sup+12); M.kills++; G.stat.k++; bump("kills",1); if(info.head){ M.hs++; G.stat.hs++; bump("hs",1); }
+  if(by===P){ if(info.w==="knife") bump("knife",1); if(WKEYS.indexOf(info.w)>=0){ G.wk[info.w]=(G.wk[info.w]||0)+1; if(STAR_AT.indexOf(G.wk[info.w])>=0) toast(WEAPONS[info.w].n+" 숙련도 ★"+stars(info.w)+" 달성! 🎨 "+SKIN[stars(info.w)]+" 무늬"); if(info.w===P.wkey) buildVM(P.wkey); } if(P.supT<=0) P.sup=Math.min(100,P.sup+12); M.kills++; G.stat.k++; bump("kills",1); if(info.head){ M.hs++; G.stat.hs++; bump("hs",1); }
     WOW.medals(t,info,first); bump("streak",P.streak); const s=P.streak; if(s>=2) UI.streak(s===2?"더블 아웃!":s===3?"트리플 아웃!":s===4?"막을 수 없어!":"전설이다!! ×"+s); } }
 function usedNames(){ const u={}; ACT.forEach(a=>u[a.name]=1); return u; }
 function botName(){ const u=usedNames(); const f=BOT_NAMES.filter(n=>!u[n]); return pick(f.length?f:BOT_NAMES); }

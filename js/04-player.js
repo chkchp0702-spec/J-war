@@ -130,12 +130,22 @@ function danceCam(a){ const d=a.dance, ang=a.yaw+(d.g===3?Math.sin(d.t*.9)*.7:d.
 
 /* ---------- 손에 든 총 (화면 오른쪽 아래) ---------- */
 const VM = {g:new THREE.Group(),kick:0,flash:0,swx:0,swy:0,fl:null};
+/* 숙련도 스킨(v27): 별이 늘면 손에 든 총에 무늬가 생겨요 — ★1 줄무늬 ★2 호랑이 ★3 벌집+네온 선 ★4 번개+네온 선 ★5 황금 */
+const SKTX={};
+function skinTex(s){ if(SKTX[s]) return SKTX[s]; const c=document.createElement("canvas"); c.width=128; c.height=64; const x=c.getContext("2d");
+  x.fillStyle=s>=5?"#d6d6d6":"#ffffff"; x.fillRect(0,0,128,64); x.fillStyle="rgba(0,0,0,.42)"; x.strokeStyle="rgba(0,0,0,.42)";
+  if(s===1){ x.fillRect(0,22,128,7); x.fillRect(0,35,128,7); }
+  else if(s===2){ for(let i=-1;i<7;i++){ const b=i*20; x.beginPath(); x.moveTo(b,0); x.lineTo(b+12,0); x.lineTo(b+20,30); x.lineTo(b+9,64); x.lineTo(b+2,64); x.lineTo(b+9,30); x.closePath(); x.fill(); } }
+  else if(s===3){ x.lineWidth=3; for(let j=0;j<4;j++) for(let i=0;i<9;i++){ const cx=i*16+(j&1?8:0), cy=j*18+4; x.beginPath(); for(let k=0;k<6;k++){ const a=k*Math.PI/3; x[k?"lineTo":"moveTo"](cx+7*Math.cos(a),cy+7*Math.sin(a)); } x.closePath(); x.stroke(); } }
+  else if(s===4){ x.lineWidth=6; x.lineJoin="miter"; [16,46].forEach(y=>{ x.beginPath(); x.moveTo(0,y); for(let i=1;i<=8;i++) x.lineTo(i*16,y+(i&1?-9:9)); x.stroke(); }); }
+  else { x.fillStyle="rgba(255,255,255,1)"; for(let i=-1;i<4;i++){ x.beginPath(); x.moveTo(i*44,64); x.lineTo(i*44+14,64); x.lineTo(i*44+38,0); x.lineTo(i*44+24,0); x.closePath(); x.fill(); } x.fillStyle="rgba(0,0,0,.25)"; x.fillRect(0,0,128,4); x.fillRect(0,60,128,4); }
+  const t=new THREE.CanvasTexture(c); t.anisotropy=4; return SKTX[s]=t; }
 function buildVM(key){ const g=VM.g; while(g.children.length) g.remove(g.children[0]); if(!g.parent) vmScene.add(g);
-  const w=WEAPONS[key], L=w.len, ol=G.set.gfx>0, main=new THREE.MeshLambertMaterial({color:stars(key)>=5?0xffd700:w.col}), dark=new THREE.MeshLambertMaterial({color:0x1f2433}), light=new THREE.MeshLambertMaterial({color:0xeceff1}), skin=new THREE.MeshLambertMaterial({color:0xffd2a6}), slv=new THREE.MeshLambertMaterial({color:PCOL});
+  const w=WEAPONS[key], L=w.len, ol=G.set.gfx>0, st=WKEYS.indexOf(key)>=0?stars(key):0, main=new THREE.MeshLambertMaterial({color:st>=5?0xffe066:w.col,map:st?skinTex(st):null}), dark=new THREE.MeshLambertMaterial({color:0x1f2433}), light=new THREE.MeshLambertMaterial({color:0xeceff1}), skin=new THREE.MeshLambertMaterial({color:0xffd2a6}), slv=new THREE.MeshLambertMaterial({color:PCOL});
   const mk=(sx,sy,sz,m,x,y,z,no)=>{ const me=new THREE.Mesh(UNIT,m); me.scale.set(sx,sy,sz); me.position.set(x,y,z); g.add(me); if(ol&&!no){ const q=new THREE.Mesh(UNIT,OUTM); q.scale.set(1+.014/sx,1+.014/sy,1+.014/sz); me.add(q); } return me; };
-  VM.ch=null; VM.cor=null; VM.rbm=key==="rainbow"?main:null; const fat=key==="launcher"?.14:key==="shotgun"?.1:key==="minigun"?.13:.08, long=L>=.5;
+  VM.ch=null; VM.cor=null; VM.glw=null; VM.rbm=key==="rainbow"?main:null; const fat=key==="launcher"?.14:key==="shotgun"?.1:key==="minigun"?.13:.08, long=L>=.5;
   if(key==="knife"){ mk(.02,.1,.52,matB(0x80d8ff),0,.03,-.4); mk(.03,.13,.5,new THREE.MeshBasicMaterial({color:0x40c4ff,transparent:true,opacity:.35}),0,.03,-.4,1); mk(.1,.035,.05,light,0,.02,-.12); mk(.05,.055,.16,dark,0,.01,-.03); }
-  else { mk(fat,fat*1.15,L,main,0,0,-L/2); mk(fat*.55,.02,L*.7,dark,0,fat*.6,-L*.5,1); mk(fat+.006,.028,L*.45,light,0,-.012,-L*.45,1);
+  else { mk(fat,fat*1.15,L,main,0,0,-L/2); if(st>=3){ const gc=new THREE.Color(st>=5?0xfff3b0:w.col).lerp(new THREE.Color(0xffffff),.35); VM.glw=new THREE.MeshBasicMaterial({color:gc,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}); [-1,1].forEach(sd=>mk(.012,.014,L*.8,VM.glw,sd*(fat/2+.004),-fat*.18,-L*.5,1)); } mk(fat*.55,.02,L*.7,dark,0,fat*.6,-L*.5,1); mk(fat+.006,.028,L*.45,light,0,-.012,-L*.45,1);
     mk(.055,.15,.07,dark,0,-.11,-.07); if(key!=="pistol"&&key!=="rainbow") mk(.05,.17,.085,dark,0,-.13,-L*.42); if(long) mk(fat*.8,fat*1.35,.17,dark,0,-.015,.085);
     if(key==="minigun"){ [[-.035,.03],[.035,.03],[0,-.035]].forEach(p=>mk(.035,.035,.3,dark,p[0],p[1],-L-.13,1)); mk(.15,.15,.05,dark,0,0,-L+.02); }
     else if(key==="launcher"){ mk(.17,.17,.06,dark,0,0,-L+.01); mk(.11,.11,.11,matB(0xffb74d),0,0,-L-.05,1); mk(.05,.1,.12,light,0,.1,-L*.45,1); mk(.16,.16,.14,dark,0,-.02,-L*.5); }
@@ -148,7 +158,7 @@ function buildVM(key){ const g=VM.g; while(g.children.length) g.remove(g.childre
   mk(.085,.09,.1,skin,0,-.15,-.06); const s1=mk(.11,.11,.36,slv,.03,-.2,.13); s1.rotation.x=-.25;                                    /* 오른손 · 소매 */
   if(long){ mk(.08,.07,.1,skin,-.01,-fat*.95,-L*.62); const s2=mk(.1,.1,.4,slv,-.13,-.16,-L*.62+.2); s2.rotation.y=.62; s2.rotation.x=-.2; }   /* 왼손 받침 */
   VM.fl=new THREE.Mesh(new THREE.OctahedronGeometry(.09),new THREE.MeshBasicMaterial({color:0xfff59d,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false})); VM.fl.position.set(0,0,-L-(key==="pistol"?.16:.3)); VM.fl.visible=false; g.add(VM.fl); VM.len=L; g.scale.setScalar(.6); }
-function updateVM(dt){ const g=VM.g; if(!P){ g.visible=false; return; } g.visible=P.alive&&!scoped()&&!P.dance&&M.active&&!WOW.intro&&!WOW.cele&&!WOW.rep; if(VM.rbm) VM.rbm.color.setHSL((performance.now()/700)%1,.9,.55); if(VM.cor){ const h=(performance.now()/700)%1; VM.cor.material.color.setHSL((h+.5)%1,1,.7); VM.cor.material.opacity=.55+.35*Math.abs(Math.sin(performance.now()/120))+(VM.flash>0?.3:0); }
+function updateVM(dt){ const g=VM.g; if(!P){ g.visible=false; return; } g.visible=P.alive&&!scoped()&&!P.dance&&M.active&&!WOW.intro&&!WOW.cele&&!WOW.rep; if(VM.rbm) VM.rbm.color.setHSL((performance.now()/700)%1,.9,.55); if(VM.glw) VM.glw.opacity=.55+.4*Math.abs(Math.sin(performance.now()/380)); if(VM.cor){ const h=(performance.now()/700)%1; VM.cor.material.color.setHSL((h+.5)%1,1,.7); VM.cor.material.opacity=.55+.35*Math.abs(Math.sin(performance.now()/120))+(VM.flash>0?.3:0); }
   if(VM.kick>0) VM.kick=Math.max(0,VM.kick-dt*9); VM.swx*=Math.exp(-10*dt); VM.swy*=Math.exp(-10*dt);
   const b=Math.sin(P.bob)*.012, b2=Math.abs(Math.cos(P.bob))*.012; let rx=VM.kick*.13, y=-.165-b2, z=-.36+VM.kick*.06;
   if(P.swT>0) y-=P.swT*1.2; if(P.relT>0){ const k=Math.sin(Math.PI*(1-P.relT/P.relFull)); y-=k*.16; rx-=k*.9; }
