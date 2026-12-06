@@ -35,7 +35,7 @@ WOW.medal=function(id,count){ const d=MEDALS[id]; if(!d||!M.active) return; if(c
   while(box.children.length>4) box.removeChild(box.firstChild); tone(1250,.07,"triangle",.1,1900); tone(1900,.1,"sine",.07,2500,.06);
   setTimeout(()=>el.classList.add("out"),1900); setTimeout(()=>{ if(el.parentNode) el.parentNode.removeChild(el); },2300); };
 WOW.medals=function(t,info,first){ if(!P) return; const L=[], w=info.w, d=Math.hypot(t.pos.x-P.pos.x,t.pos.z-P.pos.z);
-  if(first) L.push("first");
+  if(first) L.push("first"); if((t.pst||0)>=3) L.push("shut");
   if(P.killer===t){ L.push("revenge"); P.killer=null; }
   if(M.type==="duel"&&M.n>1&&P.alive&&teamAlive(0)===1&&teamAlive(1)===0) L.push("clutch");
   if(w==="knife") L.push(info.head?"back":"blade"); else if(info.head) L.push("head");

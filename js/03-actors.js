@@ -44,11 +44,15 @@ function hostile(a,b){ return a!==b && a.team!==b.team; }
 function eyeOf(a,out){ return out.set(a.pos.x,a.pos.y+1.52*a.scale,a.pos.z); }
 function dirFrom(yaw,pitch,out){ const cp=Math.cos(pitch); return out.set(-Math.sin(yaw)*cp,Math.sin(pitch),-Math.cos(yaw)*cp); }
 
-function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)&&!WOW.rep){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false;
+/* v28: 🔥 연속 아웃 현상금 — 3연속 아웃한 캐릭터 머리 위에 불꽃 표시(연속 수가 바뀔 때만 그림을 새로 만듦) */
+function fireMark(a,v){ const n=a===P?0:(a.streak||0); if(n<3){ if(v.fire) v.fire.visible=false; return; }
+  if(!v.fire||v.fireN!==n){ if(v.fire){ v.g.remove(v.fire); v.fire.material.map.dispose(); v.fire.material.dispose(); } v.fire=makeLabel("🔥"+n+"연속",n>=5?"#ff5252":"#ffab40"); v.fire.position.y=2.62; v.fire.scale.set(1.5,.375,1); v.g.add(v.fire); v.fireN=n; }
+  v.fire.visible=true; }
+function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)&&!WOW.rep){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false; if(v.fire) v.fire.visible=false;
       if(a.fl){ const f=a.fl; f.y-=20*dt; v.g.position.x+=f.x*dt; v.g.position.z+=f.z*dt; v.g.position.y=Math.max(a.pos.y,v.g.position.y+f.y*dt); v.g.rotation.x-=dt*11; v.g.rotation.z+=dt*6*f.s; v.g.scale.setScalar(a.scale*clamp(a.deadT/.3,.25,1));   /* v20: 뒤로 붕 날아가다 별가루로 펑 */
         if(a.deadT<=0){ _fp.copy(v.g.position); _fp.y+=.8; WOW.poof(_fp,a.col||0xffffff); a.fl=null; v.g.visible=false; } }
       else { const k=1-a.deadT/.6; v.g.rotation.x=Math.min(1.5,k*2.4); v.g.position.y=a.pos.y-Math.max(0,k-.7)*2.5; } } else v.g.visible=false; return; }
-  v.g.visible=!(a.inv>0&&Math.floor(a.inv*10)%2===0); v.label.visible=true; v.g.rotation.x=0; v.g.scale.x=v.g.scale.z=a.scale; v.g.scale.y=a.scale*(a.hsc||1);
+  v.g.visible=!(a.inv>0&&Math.floor(a.inv*10)%2===0); v.label.visible=true; fireMark(a,v); v.g.rotation.x=0; v.g.scale.x=v.g.scale.z=a.scale; v.g.scale.y=a.scale*(a.hsc||1);
   v.g.position.copy(a.pos); v.g.rotation.y=a.yaw; const sp=Math.hypot(a.vel.x,a.vel.z); a.walk+=dt*sp*2.3; const run=Math.min(1,sp/4), sw=Math.sin(a.walk)*run*.8;
   if(a.kick>0) a.kick=Math.max(0,a.kick-dt*7);
   if(!a.dance&&v.dz){ v.dz=0; v.armR.rotation.z=0; v.armL.rotation.y=v.armR.rotation.y=0; v.legL.rotation.z=v.legR.rotation.z=0; v.headG.rotation.y=v.headG.rotation.z=0; v.g.rotation.z=0; if(v.gun) v.gun.visible=true; }
@@ -129,7 +133,7 @@ function damage(t,amt,by,info){ info=info||{}; if(!t.alive) return;
   if(by===P) hitFeedback(t,amt,info);
   if(t===P) UI.hurt(by,amt);
   if(t.hp<=0) kill(t,by,info); }
-function kill(t,by,info){ t.alive=false; t.hp=0; t.deadT=.6; t.deaths++; t.streak=0; _fp.set(t.pos.x,t.pos.y+1*t.scale,t.pos.z);
+function kill(t,by,info){ t.alive=false; t.hp=0; t.deadT=.6; t.deaths++; t.pst=t.streak||0; t.streak=0; _fp.set(t.pos.x,t.pos.y+1*t.scale,t.pos.z);
   burst(_fp,t.col||0xffffff,16,7,.24,.9,14); burst(_fp,0xffd740,8,5,.14,.7,8);
   if(by&&by!==t){ by.kills++; by.streak++; }
   if(by===P){ SFX.kill(); SFX.thump(); hitStop(.07); FX.shake=Math.max(FX.shake,.28); UI.hitmark("k"); _fp.y+=1.2; floatText(_fp,info&&info.head?"헤드샷 아웃!":"아웃!",info&&info.head?"#ffd740":"#ff8a80",24,1.1); }
@@ -239,7 +243,7 @@ function botFlank(b,t){ b.flk=0; if(!t||!b.see||b.melee||b.robot||b.skill<=.3) r
   for(const a of ACT){ if(a===b||!a.alive||!a.isBot||a.team!==b.team||a.target!==t||a.melee) continue; let d=ab-Math.atan2(a.pos.x-t.pos.x,a.pos.z-t.pos.z); while(d>Math.PI) d-=6.2832; while(d<-Math.PI) d+=6.2832;
     if(d>=0){ if(d<hi) hi=d; } else if(-d<lo) lo=-d; }
   const L=1.75; if(hi<L&&lo>=L) b.flk=1; else if(lo<L&&hi>=L) b.flk=-1; }
-function botPickTarget(b){ let best=null, bd=1e9; for(const a of ACT){ if(!a.alive||!hostile(b,a)) continue; const d=b.pos.distanceTo(a.pos)*(a===b.target?.8:1); if(d<bd){ bd=d; best=a; } } return best; }
+function botPickTarget(b){ let best=null, bd=1e9; for(const a of ACT){ if(!a.alive||!hostile(b,a)) continue; const d=b.pos.distanceTo(a.pos)*(a===b.target?.8:1)*(a===P&&P.streak>=3?.7:1);   /* v28: 현상금 붙은 나를 더 노림 */ if(d<bd){ bd=d; best=a; } } return best; }
 function updateBot(b,dt){ if(!b.alive) return; const frozen=M.freeze>0||M.phase!=="play";
   if(b.slowT>0) b.slowT-=dt; if(b.inv>0) b.inv-=dt;
   b.think-=dt; if(b.think<=0){ b.think=.14+Math.random()*.08; b.target=botPickTarget(b); const t=b.target; let see=false;
