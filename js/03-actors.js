@@ -23,15 +23,17 @@ function makeAvatar(o){ const g=new THREE.Group(), rb=!!o.robot, C=new THREE.Col
   else if(h===4){ mk(.04,.3,.04,dark,0,.7,0,headG,1); mk(.11,.11,.11,matB(0x00e5ff),0,.88,0,headG,1); }
   else if(h===5){ const t=new THREE.Mesh(new THREE.TorusGeometry(.2,.035,6,16),gold); t.rotation.x=Math.PI/2; t.position.y=.76; headG.add(t); }
   else if(h===6){ mk(.6,.05,.6,dark,0,.5,0,headG); mk(.4,.3,.4,dark,0,.67,0,headG); }
-  const legL=piv(-.16,.62,0), legR=piv(.16,.62,0); [legL,legR].forEach(p=>{ mk(.26,.5,.28,dark,0,-.25,0,p); mk(.28,.13,.38,lite,0,-.555,-.04,p); });
-  const armL=piv(-.42,1.2,0), armR=piv(.42,1.2,0); [armL,armR].forEach(p=>{ mk(.2,.44,.2,body,0,-.19,0,p); mk(.18,.14,.18,skin,0,-.48,0,p,1); });
+  /* v29: 팔꿈치·무릎 관절 — 「선명하게」 이상에서만 팔·다리를 두 마디로 나눔(기본 그래픽은 예전 한 덩어리 그대로라 그리기 수가 안 늘어남) */
+  const jt=(p,y)=>{ const j=new THREE.Group(); j.position.y=y; p.add(j); return j; };
+  const legL=piv(-.16,.62,0), legR=piv(.16,.62,0), kn=[legL,legR].map(p=>{ const j=jt(p,-.26); if(ol){ mk(.26,.28,.28,dark,0,-.13,0,p); mk(.25,.26,.27,dark,0,-.12,0,j); mk(.28,.13,.38,lite,0,-.295,-.04,j); } else { mk(.26,.5,.28,dark,0,-.25,0,p); mk(.28,.13,.38,lite,0,-.555,-.04,p); } return j; });
+  const armL=piv(-.42,1.2,0), armR=piv(.42,1.2,0), el=[armL,armR].map(p=>{ const j=jt(p,-.2); if(ol){ mk(.2,.25,.2,body,0,-.085,0,p); mk(.19,.22,.19,body,0,-.105,0,j); mk(.18,.14,.18,skin,0,-.28,0,j,1); } else { mk(.2,.44,.2,body,0,-.19,0,p); mk(.18,.14,.18,skin,0,-.48,0,p,1); } return j; });
   let gun=null; if(!o.melee){ const w=WEAPONS[o.wkey||"rifle"]; gun=new THREE.Group(); armR.add(gun); mk(.12,w.len*1.15,.17,matB(w.col),0,-.56-w.len*.4,-.03,gun); mk(.08,.12,.22,dark,0,-.5,.1,gun,1); mk(.06,w.len*.3,.06,dark,0,-.56-w.len*1.05,-.03,gun,1); }
   const sh=new THREE.Mesh(new THREE.CircleGeometry(.5,14),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28,depthWrite:false})); sh.rotation.x=-Math.PI/2; sh.position.y=.025; g.add(sh);
   const label=makeLabel(o.name||"",o.lcol||"#fff"); label.position.y=2.28; g.add(label);
   const bar=new THREE.Sprite(new THREE.SpriteMaterial({color:0x111111,depthWrite:false})); bar.scale.set(1.04,.13,1); bar.position.y=2.02; g.add(bar);
   const fill=new THREE.Sprite(new THREE.SpriteMaterial({color:o.fcol||0xff5252,depthWrite:false})); fill.scale.set(1,.09,1); fill.position.set(0,2.02,0); fill.renderOrder=2; g.add(fill);
   g.scale.setScalar(o.scale||1); g.rotation.order="YXZ"; g.traverse(m=>{ if(m.isMesh&&m!==sh&&!m.userData.ol) m.castShadow=true; }); sh.visible=!renderer.shadowMap.enabled;
-  return {g,headG,legL,legR,armL,armR,gun,mats:[body,skin,dark,lite],label,bar,fill}; }
+  return {g,headG,legL,legR,armL,armR,knL:kn[0],knR:kn[1],elL:el[0],elR:el[1],gun,mats:[body,skin,dark,lite],label,bar,fill}; }
 
 function newActor(o){ const a=Object.assign({id:"a"+(++AID),name:"",team:0,pos:V3(),vel:V3(),yaw:0,pitch:0,scale:1,hp:100,maxhp:100,alive:true,ground:false,wall:false,
     inv:0,slowT:0,hurtT:0,walk:0,kick:0,isBot:false,remote:false,wkey:"rifle",kills:0,deaths:0,streak:0,dmgMul:1,fAcc:0,fT:0,speed:5.7},o);
@@ -64,6 +66,8 @@ function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a
   const air=v.air, up=clamp(vy/7,-1,1), ld=Math.sin(v.land*Math.PI)*pz, br=Math.sin(v.bt*2.3)*.016*(1-run)*pz, kb=a.kick*pz, gx=sw*(1-air), bx=(v.lx-kb*.035)*pz, as=Math.sin(a.walk*2)*.045*run*pz;
   v.g.rotation.x=bx; if(pz) v.g.rotation.z=v.lz; v.g.position.y+=(Math.abs(Math.sin(a.walk))*.05*run*(1-air)-ld*.07)*a.scale*pz; v.g.scale.y*=1-ld*.1;
   v.legL.rotation.x=gx+air*(.5+.25*up)+ld*.22; v.legR.rotation.x=-gx-air*(.4-.1*up)-ld*.22; v.headG.rotation.x=a.pitch*.7-bx+br; v.armR.position.z=kb*.05; v.armL.position.z=kb*.03;
+  if(!a.dance){ const lb=v.legL.rotation.x, rb=v.legR.rotation.x; v.knL.rotation.x=-(clamp(-lb,0,1)*1.15+Math.max(0,lb)*.3+.12*run+air*.75+ld*.5); v.knR.rotation.x=-(clamp(-rb,0,1)*1.15+Math.max(0,rb)*.3+.12*run+air*.75+ld*.5);   /* v29: 무릎 — 뒤로 간 다리는 접히고 공중에선 웅크림 */
+    const me=a.melee?.35+.85*run+air*.4:0; v.elL.rotation.x=me; v.elR.rotation.x=me; }   /* 팔꿈치 — 총 든 팔은 곧게(총이 손에서 안 떨어지게), 칼 든 캐릭터는 달릴 때 굽힘 */
   if(a.melee){ v.armL.rotation.x=-sw+a.kick*2+air*.6; v.armR.rotation.x=sw+a.kick*2+air*.6; } else { v.armR.rotation.x=Math.PI/2+a.pitch+a.kick*.25-bx+as+br; v.armL.rotation.x=Math.PI/2+a.pitch-.1-bx+as*.8+br+kb*.16; v.armL.rotation.z=-.45; }
   if(a.hurtT>0){ a.hurtT-=dt; const e=a.hurtT>0?.75:0; v.mats.forEach(m=>m.emissive.setScalar(e)); }
   else if(a.slowT>0) v.mats[0].emissive.setRGB(0,.25,.45); else if(v.mats[0].emissive.b>0) v.mats[0].emissive.setScalar(0);
@@ -76,13 +80,13 @@ const DSONG = {wave:[523,659,784,659],disco:[392,523,392,659],jump:[523,784,523,
 function startDance(a,id,g,loud){ if(!a||!a.alive) return; a.dance={id,g:clamp(g|0,1,3),t:0,fx:0}; if(loud||a===P||volAt(a.pos)>.3){ const n=DSONG[id]||DSONG.wave, v=loud||a===P?.1:.05, k=a.dance.g;
     if(k===1) jingle(n.slice(0,2),.12,"triangle",v); else for(let r=0;r<(k===2?2:4);r++) n.forEach((f,i)=>tone(f*(r%2&&k===3?1.25:1),.2,r%2?"square":"triangle",v,0,(r*4+i)*(k===2?.5:.44))); } }
 function dancePose(a,v,dt){ const d=a.dance, g=d.g, T=DGRADE[g].sec; d.t+=dt; if(d.t>=T){ a.dance=null; return; } const t=d.t, PI=Math.PI, S=Math.sin, o=_dp;
-  o.aLx=o.aRx=o.aLz=o.aRz=o.lLx=o.lRx=o.lLz=o.lRz=o.hx=o.hy=o.hz=o.by=o.bz=o.bx=o.hop=0; const fin=ease((T-t)/.3)*ease(t/.25);   /* 처음과 끝은 부드럽게 */
+  o.aLx=o.aRx=o.aLz=o.aRz=o.lLx=o.lRx=o.lLz=o.lRz=o.hx=o.hy=o.hz=o.by=o.bz=o.bx=o.hop=0; o.eL=o.eR=.3; o.kL=o.kR=null; const fin=ease((T-t)/.3)*ease(t/.25);   /* 처음과 끝은 부드럽게 */
   if(d.id==="wave"){
-    if(g===1){ o.aRz=2.5+S(t*11)*.35; o.hz=S(t*11)*.07; }
-    else if(g===2){ o.aRz=2.5+S(t*11)*.35; o.aLz=-.35; o.bz=S(t*5)*.12; o.hop=Math.abs(S(t*5))*.08; o.lLz=-.08-Math.max(0,S(t*5))*.2; o.lRz=.08+Math.max(0,-S(t*5))*.2; o.hz=S(t*5)*.1; }
-    else if(t<2.4){ o.aRz=2.4+S(t*10)*.4; o.aLz=-(2.4+S(t*10+PI)*.4); o.bz=S(t*4.5)*.16; o.hop=Math.abs(S(t*4.5))*.12; o.lLx=S(t*4.5)*.5; o.lRx=-S(t*4.5)*.5; o.hz=S(t*4.5)*.12; }
-    else if(t<4.8){ const w=t*6; o.aRz=1.57+S(w)*.7; o.aLz=-(1.57+S(w+PI)*.7); o.bz=S(w)*.18; o.by=S(t*1.5)*.5; o.hop=Math.abs(S(w))*.1; o.lLz=-.2; o.lRz=.2; o.hz=-S(w)*.15; o.hy=S(t*3)*.3; }
-    else if(t<6){ const u=ease((t-4.8)/1.2); o.by=u*PI*2; o.aRz=2.8; o.aLz=-2.8; o.hop=S(u*PI)*.35; o.lLx=S(u*PI)*.4; }
+    if(g===1){ o.aRz=2.5+S(t*11)*.35; o.hz=S(t*11)*.07; o.eR=.55+S(t*11)*.5; }
+    else if(g===2){ o.aRz=2.5+S(t*11)*.35; o.eR=.55+S(t*11)*.5; o.aLz=-.35; o.bz=S(t*5)*.12; o.hop=Math.abs(S(t*5))*.08; o.lLz=-.08-Math.max(0,S(t*5))*.2; o.lRz=.08+Math.max(0,-S(t*5))*.2; o.hz=S(t*5)*.1; }
+    else if(t<2.4){ o.aRz=2.4+S(t*10)*.4; o.aLz=-(2.4+S(t*10+PI)*.4); o.eR=.5+S(t*10)*.45; o.eL=.5+S(t*10+PI)*.45; o.bz=S(t*4.5)*.16; o.hop=Math.abs(S(t*4.5))*.12; o.lLx=S(t*4.5)*.5; o.lRx=-S(t*4.5)*.5; o.hz=S(t*4.5)*.12; }
+    else if(t<4.8){ const w=t*6; o.aRz=1.57+S(w)*.7; o.aLz=-(1.57+S(w+PI)*.7); o.eR=.6+S(w+1.2)*.55; o.eL=.6+S(w+PI+1.2)*.55; o.bz=S(w)*.18; o.by=S(t*1.5)*.5; o.hop=Math.abs(S(w))*.1; o.lLz=-.2; o.lRz=.2; o.hz=-S(w)*.15; o.hy=S(t*3)*.3; }
+    else if(t<6){ const u=ease((t-4.8)/1.2); o.by=u*PI*2; o.aRz=2.8; o.aLz=-2.8; o.eL=o.eR=.05; o.hop=S(u*PI)*.35; o.lLx=S(u*PI)*.4; }
     else { o.aRz=2.6+S(t*12)*.25; o.aLz=-.5; o.aLx=-.3; o.bz=.1; o.hz=.18; o.lRz=.25; } }
   else if(d.id==="disco"){
     if(g===1){ o.aRz=2.45; o.aLz=-.55; o.aLx=-.2; o.bz=-.08; o.hop=Math.abs(S(t*6))*.04; o.hx=.25; }
@@ -113,6 +117,11 @@ function dancePose(a,v,dt){ const d=a.dance, g=d.g, T=DGRADE[g].sec; d.t+=dt; if
       o.aRx=lerp(A[0],B[0],k); o.aRz=lerp(A[1],B[1],k); o.aLx=lerp(A[2],B[2],k); o.aLz=lerp(A[3],B[3],k); o.hy=lerp(A[4],B[4],k); o.hop=k<1?S(k*PI)*.03:0;
       if(g===3){ o.bz=lerp(A[5],B[5],k); o.by=lerp(A[6],B[6],k)*1.6; const w=Math.floor(bt)%2?1:-1, wk=t>3.6&&t<6; o.lLx=wk?w*.5*k:0; o.lRx=wk?-w*.5*k:0; o.hz=lerp(A[5],B[5],k)*-.8;
         if(t>6.4){ const q=clamp((t-6.4)/.25,0,1); o.bx=-.6*q; o.aRx=o.aLx=.3*q; o.aRz=o.aLz=0; o.hx=-.5*q; o.hy=0; o.by=0; o.lLx=o.lRx=0; } } } }
+  if(d.id==="disco"){ o.eR=o.aRz>1.5?.05:.35+o.aRx*.6; o.eL=o.aLz<-1.5?.05:.35+o.aLx*.6; }   /* v29: 디스코 — 위로 찌르는 팔은 쭉, 내린 팔은 굽힘 */
+  else if(d.id==="robot"){ o.eR=Math.max(0,1.45-o.aRx*.47); o.eL=Math.max(0,1.45-o.aLx*.47); }   /* 로봇 — 팔꿈치 직각 */
+  else if(d.id==="spin"||d.id==="jump"&&g>1) o.eL=o.eR=.12;   /* 팔 벌리기는 쭉 */
+  const kq=Math.max(0,-o.hop)*3.2; if(o.kL===null) o.kL=-Math.min(1.7,Math.abs(o.lLx)*.95+kq); if(o.kR===null) o.kR=-Math.min(1.7,Math.abs(o.lRx)*.95+kq);   /* 무릎 — 다리를 들면 접히고 쪼그리면 굽힘 */
+  v.elL.rotation.x=o.eL*fin; v.elR.rotation.x=o.eR*fin; v.knL.rotation.x=o.kL*fin; v.knR.rotation.x=o.kR*fin;
   const f=fin; v.armR.rotation.x=o.aRx*f; v.armR.rotation.z=o.aRz*f; v.armL.rotation.x=o.aLx*f; v.armL.rotation.z=o.aLz*f; v.legL.rotation.x=o.lLx*f; v.legR.rotation.x=o.lRx*f; v.legL.rotation.z=o.lLz*f; v.legR.rotation.z=o.lRz*f;
   v.headG.rotation.x=o.hx*f; v.headG.rotation.y=o.hy*f; v.headG.rotation.z=o.hz*f; v.g.rotation.y=a.yaw+o.by; v.g.rotation.z=o.bz*f; v.g.rotation.x=o.bx*f; v.g.position.y=a.pos.y+o.hop*f; if(v.gun) v.gun.visible=false; v.dz=1; v.g.visible=true;
   if(g===3){ d.fx-=dt; if(d.fx<=0){ d.fx=.22; _fp.set(a.pos.x+rnd(-.7,.7),a.pos.y+rnd(.3,2.1),a.pos.z+rnd(-.7,.7)); burst(_fp,pick([0xff5252,0xffd740,0xff80ab,0xffffff]),2,1.6,.09,.6,-2); } } }
