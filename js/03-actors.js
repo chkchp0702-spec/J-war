@@ -41,7 +41,7 @@ function newActor(o){ const a=Object.assign({id:"a"+(++AID),name:"",team:0,pos:V
   if(!o.noAv){ a.av=makeAvatar({col:a.col||0x2979ff,hat:a.hat,robot:a.robot,eye:a.eye,melee:a.melee,wkey:a.wkey,name:a.name,scale:a.scale,lcol:a.lcol,fcol:a.fcol}); a.av.g.position.copy(a.pos); actG.add(a.av.g); }
   ACT.push(a); return a; }
 function removeActor(a){ const i=ACT.indexOf(a); if(i>=0) ACT.splice(i,1); if(a.av){ actG.remove(a.av.g); a.av.mats.forEach(m=>m.dispose()); a.av.label.material.map.dispose(); a.av.label.material.dispose(); a.av.bar.material.dispose(); a.av.fill.material.dispose(); } }
-function clearActors(){ while(ACT.length) removeActor(ACT[0]); P=null; for(const p of PROJ) fxG.remove(p.m); PROJ.length=0; for(const p of PICK) fxG.remove(p.m); PICK.length=0; }
+function clearActors(){ while(ACT.length) removeActor(ACT[0]); P=null; for(const p of PROJ) fxG.remove(p.m); PROJ.length=0; for(const p of PICK) fxG.remove(p.m); PICK.length=0; if(typeof M!=="undefined") boxClear(); }
 function hostile(a,b){ return a!==b && a.team!==b.team; }
 function eyeOf(a,out){ return out.set(a.pos.x,a.pos.y+1.52*a.scale,a.pos.z); }
 function dirFrom(yaw,pitch,out){ const cp=Math.cos(pitch); return out.set(-Math.sin(yaw)*cp,Math.sin(pitch),-Math.cos(yaw)*cp); }
@@ -216,7 +216,22 @@ function dropPower(){ const type=pick(Object.keys(POWER)), d=POWER[type], S=W.S*
   const l=makeLabel(d.ic,"#fff"); l.scale.set(4.4,1.1,1); l.position.y=1.6; m.add(l); if(G.set.gfx>0){ const bc=new THREE.Mesh(pillarGeo(),pillarMat(d.c)); bc.scale.set(.75,2.6,.75); bc.position.y=3.6; m.add(bc); } PICK.push({m,t:25,type}); burst(m.position,d.c,8,3,.15,.6,-2); }
 function takePick(p){ const d=POWER[p.type]; if(!d){ P.hp=Math.min(P.maxhp,P.hp+35); SFX.coin(); floatText(p.m.position,"+35 ❤️","#69f0ae",20,.9); return; }
   if(p.type==="dmg") P.pwD=8; else if(p.type==="spd") P.pwS=8; else if(p.type==="jet") P.pwJ=8; else P.hp=Math.min(P.maxhp+50,P.hp+50); SFX.up(); UI.banner(d.ic+" "+d.n,"",1.1); }
-function updatePicks(dt){ for(let i=PICK.length-1;i>=0;i--){ const p=PICK[i]; p.t-=dt; p.m.rotation.y+=dt*3; p.m.position.y=.6+Math.sin(p.t*4)*.12;
+/* v30 📦 보급 상자 — 결투 라운드마다 맵 가운데에 1개. 먼저 닿는 사람(나·봇 모두)이 열어요. 효과는 짧게(6초) */
+let BOX_M=null; const BOX_P={dmg:{ic:"💥",n:"2배 피해 6초"},spd:{ic:"⚡",n:"번개 발 6초"},shd:{ic:"🛡️",n:"방패 +40"}};
+function boxMesh(){ if(BOX_M) return BOX_M; const g=new THREE.Group(), add=(c,x,y,z,sx,sy,sz)=>{ const m=new THREE.Mesh(UNIT,matB(c)); m.position.set(x,y,z); m.scale.set(sx,sy,sz); g.add(m); return m; };
+  add(0x8d5a2b,0,.42,0,1,.84,1); add(0xb07a3e,0,.88,0,1.08,.1,1.08); add(0xffc107,0,.42,0,1.04,.14,1.04); add(0xffc107,0,.42,0,.14,.88,1.04); add(0xfff59d,0,.62,.53,.22,.22,.04);
+  const l=makeLabel("📦 보급 상자","#ffd740"); l.scale.set(4.4,1.1,1); l.position.y=1.9; g.add(l);
+  if(G.set.gfx>0){ const bc=new THREE.Mesh(pillarGeo(),pillarMat(0xffc107)); bc.scale.set(.9,3,.9); bc.position.y=4.2; g.add(bc); } return BOX_M=g; }
+function boxClear(){ if(M.box){ fxG.remove(M.box.m); M.box=null; } }
+function boxSpawn(){ boxClear(); const s=safeSpot(0,0), m=boxMesh(); m.position.set(s.x,0,s.z); m.rotation.y=0; fxG.add(m); M.box={m,x:s.x,z:s.z};
+  for(const b of ACT) b.boxGo=false; for(const t of [0,1]){ let best=null, bd=1e9; for(const b of ACT){ if(!b.isBot||b.team!==t||b.melee||b.skill<=.3) continue; const d=Math.hypot(b.pos.x-s.x,b.pos.z-s.z); if(d<bd){ bd=d; best=b; } } if(best) best.boxGo=true; } }
+function boxOpen(a){ const B=M.box; boxClear(); for(const b of ACT) b.boxGo=false; _fp.set(B.x,1,B.z); burst(_fp,0xffd740,18,6,.2,.8,6); if(G.set.gfx>0) burst(_fp,0xffffff,10,4,.12,.5,3);
+  if(a===P){ const k=pick(Object.keys(BOX_P)), d=BOX_P[k]; if(k==="dmg") P.pwD=6; else if(k==="spd") P.pwS=6; else P.hp=Math.min(P.maxhp+40,P.hp+40); SFX.up(); jingle([784,988,1319],.07,"square",.13); UI.banner("📦 "+d.ic+" "+d.n,"보급 상자를 먼저 열었어요!",1.4); floatText(_fp,d.ic+" "+d.n,"#ffd740",22,1.1); return; }
+  a.hp=Math.min(a.maxhp+40,a.hp+40); const ally=P&&a.team===P.team; floatText(_fp,"🛡️ +40",ally?"#80d8ff":"#ff8a80",20,1); tone(ally?660:330,.18,"triangle",.14,ally?880:220);
+  UI.banner(ally?"📦 우리 편이 보급 상자를 열었어요":"⚠️ 상대가 보급 상자를 열었어요",a.name+" 🛡️ 방패 +40",1.3); }
+function updateBox(dt){ const B=M.box; if(!B) return; B.m.rotation.y+=dt*.8; if(M.phase!=="play"||M.freeze>0) return;
+  for(const a of ACT){ if(!a.alive||a.remote||a.pos.y>1.6) continue; if(Math.hypot(a.pos.x-B.x,a.pos.z-B.z)<1.35){ boxOpen(a); return; } } }
+function updatePicks(dt){ updateBox(dt); for(let i=PICK.length-1;i>=0;i--){ const p=PICK[i]; p.t-=dt; p.m.rotation.y+=dt*3; p.m.position.y=.6+Math.sin(p.t*4)*.12;
     const got=P&&P.alive&&Math.hypot(P.pos.x-p.m.position.x,P.pos.z-p.m.position.z)<1.3&&P.pos.y<1.6;
     if(got) takePick(p);
     if(got||p.t<=0){ fxG.remove(p.m); PICK.splice(i,1); } } }
@@ -261,7 +276,7 @@ function updateBot(b,dt){ if(!b.alive) return; const frozen=M.freeze>0||M.phase!
   const t=b.target; if(b.dodgeT>0) b.dodgeT-=dt; if(b.regenT>0) b.regenT-=dt; else if(!b.robot&&b.hp<b.maxhp) b.hp=Math.min(b.maxhp,b.hp+6*dt);
   let wx=0, wz=0, sp=b.speed*(b.slowT>0?.5:1)*(b.dodgeT>0?2.3:1);
   if(t&&!frozen){ const dx=t.pos.x-b.pos.x, dz=t.pos.z-b.pos.z, dist=Math.hypot(dx,dz)||.01; b.seeT+=dt;
-    b.fieldT-=dt; if(b.fieldT<=0){ b.fieldT=.45+Math.random()*.2; const gp=(b.see||b.melee||!b.hasLast)?t.pos:b.last; b.field=flowField(gp.x,gp.z,b.field); }
+    b.fieldT-=dt; if(b.fieldT<=0){ b.fieldT=.45+Math.random()*.2; const gp=(b.boxGo&&M.box&&!b.see)?{x:M.box.x,z:M.box.z}:(b.see||b.melee||!b.hasLast)?t.pos:b.last;   /* v30: 상대가 안 보이면 보급 상자로 */ b.field=flowField(gp.x,gp.z,b.field); }
     const path=b.field&&flowDir(b.field,b.pos.x,b.pos.z,_mv);
     if(b.melee){ if(dist>1.2*b.scale+.4){ if(b.see&&dist<4){ wx=dx/dist; wz=dz/dist; } else if(path){ wx=_mv.x; wz=_mv.z; } }
       b.mcd-=dt; if(dist<1.25*b.scale+.75&&Math.abs(t.pos.y-b.pos.y)<2.2*b.scale&&b.mcd<=0){ b.mcd=b.melee.cd; b.kick=1; damage(t,b.melee.dmg,b,{w:"melee"}); } }

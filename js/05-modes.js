@@ -33,7 +33,7 @@ function startDuel(n,party){ n=clamp(n|0,1,5); const map=pick(MAP_KEYS), m=MAPS[
   for(let i=0;i<n;i++){ const b=addBot({name:botName(),team:1,col:0xff5252,lcol:"#ff8a80",wkey:pick(wp),skill}); b.home=[-sp[i][0],-sp[i][1]]; }
   duelRound(); }
 function duelRound(){ M.round++; for(const p of PROJ) fxG.remove(p.m); PROJ.length=0;
-  for(const a of ACT){ placeActor(a,a.home[0],a.home[1],a.team===0?0:Math.PI); a.inv=0; }
+  for(const a of ACT){ placeActor(a,a.home[0],a.home[1],a.team===0?0:Math.PI); a.inv=0; } boxSpawn();
   const a=M.sc[0], b=M.sc[1], mp=M.need-1; M.phase="play"; M.freeze=M.round===1?5.2:4.2; M.rt=75; M.fb=0; WOW.recReset(); UI.score(a,b); UI.mp(a===mp,b===mp); const rule=(M.need*2-1)+"전 "+M.need+"선승";
   if(M.round===1){ const nm=t=>ACT.filter(x=>x.team===t).map(x=>x.name); WOW.startIntro(MAPS[M.map].ic+" "+MAPS[M.map].n,M.party?"🎲 깜짝 결투 · "+rule+" · 2라운드부터 판마다 깜짝 규칙!":M.n+" 대 "+M.n+" 결투 · "+rule,nm(0),nm(1)); return; }
   if(M.party){ const sub=WOW.mutOn(); jingle([523,784,1047],.09,"square",.14); UI.banner("🎲 "+M.mut.ic+" "+M.mut.n,sub,2.4); WOW.say("깜짝 규칙! "+M.mut.n); return; }
