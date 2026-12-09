@@ -98,7 +98,7 @@ function gunKill(t,by,info){ onKillCommon(t,by,info); t.respT=2.2; if(!by||by===
     if(P.gi===N){ P.knifeOnly=true; setPlayerWeapon("knife"); UI.banner("마지막 단계!","🗡️ 에너지 검으로 아웃시키면 우승",2.2); }
     else { setPlayerWeapon(GG[P.gi]); UI.banner(WEAPONS[GG[P.gi]].ic+" "+WEAPONS[GG[P.gi]].n,(P.gi+1)+" / "+(N+1)+" 단계",1.1); } }
   else { if(by.gi>N){ M.win=false; M.champ=by; M.phase="over"; M.pt=1.6; UI.banner(by.name+" 우승","다음엔 내가 우승!",1.6); return; } by.wkey=GG[Math.min(by.gi,N-1)]; by.ammo=WEAPONS[by.wkey].mag; by.relT=0; by.pref=PREF[by.wkey]||11; } }
-function updateGun(dt){ if(M.phase==="cele"){ WOW.celeTick(dt); return; } if(M.phase==="replay"){ WOW.repTick(dt); return; } if(M.phase==="over"){ M.pt-=dt; if(M.pt<=0){ const ch=M.champ; if(ch) WOW.startRep(ch,M.lastT,M.lastW,()=>WOW.startCele([ch],M.win,M.win?4.6:3.2,endGun)); else endGun(); } return; } const N=GG.length;
+function updateGun(dt){ if(M.phase==="cele"){ WOW.celeTick(dt); return; } if(M.phase==="replay"){ WOW.repTick(dt); return; } if(M.phase==="over"){ M.pt-=dt; if(M.pt<=0){ const ch=M.champ; if(ch) WOW.startRep(ch,M.lastT,M.lastW,()=>WOW.startCele([ch].concat(ACT.filter(a=>a!==ch&&!a.remote).sort((a,b)=>(b.gi|0)-(a.gi|0)).slice(0,2)),M.win,M.win?4.6:3.2,endGun,1)); else endGun(); } return; } const N=GG.length;
   for(const a of ACT){ if(!a.alive){ a.respT-=dt; if(a.respT<=0) ffaRespawn(a); } }
   M.sbT-=dt; if(M.sbT<=0){ M.sbT=.4; UI.board(ACT.map(a=>({n:a.name,k:Math.min(a.gi,N)+1,me:a===P})).sort((x,y)=>y.k-x.k)); UI.timer(-1,"내 총 "+(Math.min(P.gi,N)+1)+" / "+(N+1)); } }
 function endGun(){ const win=M.win, st=Math.min(P.gi,GG.length)+1; stopMatch(); G.stat.games++; bump("games",1); if(win) G.stat.win++;
