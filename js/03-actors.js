@@ -146,7 +146,7 @@ function kill(t,by,info){ t.alive=false; t.hp=0; t.deadT=.6; t.deaths++; t.pst=t
   burst(_fp,t.col||0xffffff,16,7,.24,.9,14); burst(_fp,0xffd740,8,5,.14,.7,8);
   if(by&&by!==t){ by.kills++; by.streak++; }
   if(by===P){ SFX.kill(); SFX.thump(); hitStop(.07); FX.shake=Math.max(FX.shake,.28); UI.hitmark("k"); _fp.y+=1.2; floatText(_fp,info&&info.head?"헤드샷 아웃!":"아웃!",info&&info.head?"#ffd740":"#ff8a80",24,1.1); }
-  WOW.onOut(t,by,info||{}); M.onKill(t,by,info||{}); }
+  WOW.onOut(t,by,info||{}); M.onKill(t,by,info||{}); if(M.mut&&M.mut.id==="roll"&&by&&by!==t) WOW.rollGun(by); }
 
 /* ---------- 사격 ---------- */
 const _d = V3(), _e = V3(), _m = V3(), _o2 = V3(), _rb = new THREE.Color();

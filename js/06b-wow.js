@@ -204,17 +204,24 @@ WOW.repTick=function(dt){ const r=WOW.rep; if(!r){ M.phase="over"; M.pt=0; retur
 
 /* ---------- 🎲 깜짝 규칙 (깜짝 결투) ---------- */
 const SKY = {team:"sky",name:"☄️ 폭탄 비",pos:V3(),kills:0,streak:0,dmgMul:1};
-WOW.mutOff=function(){ if(!M.mut) return; W.grav=MAPS[M.map].grav;
-  for(const a of ACT){ a.hr=1; if(a.av) a.av.headG.scale.setScalar(1); if(a.sp0){ a.speed=a.sp0; a.sp0=0; } if(a.wk0){ a.wkey=a.wk0; a.wk0=null; a.pref=PREF[a.wkey]||11; a.ammo=WEAPONS[a.wkey].mag; a.relT=0; } }
+WOW.mutOff=function(){ if(!M.mut) return; W.grav=MAPS[M.map].grav; if(M.fog0&&scene.fog===M.fog0[2]){ scene.fog.near=M.fog0[0]; scene.fog.far=M.fog0[1]; M.fog0=null; }
+  for(const a of ACT){ a.hr=1; if("sg0" in a){ a.sight=a.sg0; delete a.sg0; } if(a.av) a.av.headG.scale.setScalar(1); if(a.sp0){ a.speed=a.sp0; a.sp0=0; } if(a.wk0){ a.wkey=a.wk0; a.wk0=null; a.pref=PREF[a.wkey]||11; a.ammo=WEAPONS[a.wkey].mag; a.relT=0; } }
   if(P&&P.eq0){ P.eq=P.eq0; P.eq0=null; P.wi=0; P.wkey=P.eq[0]; P.relT=0; P.bq=0; P.ammo=[magOf(0),magOf(1)]; I.zoom=false; buildVM(P.wkey); UI.weapon(); } M.mut=null; };
 WOW.mutOn=function(){ WOW.mutOff(); let m; do{ m=pick(MUTS); }while(m.id===M.mutLast); M.mutLast=m.id; M.mut=m; M.rainT=1.5; let sub=m.d;
   if(m.id==="moon") W.grav=MAPS[M.map].grav*.4;
   else if(m.id==="head"){ for(const a of ACT){ a.hr=2; if(a.av) a.av.headG.scale.setScalar(1.9); } }
+  else if(m.id==="fog"){ if(scene.fog){ M.fog0=[scene.fog.near,scene.fog.far,scene.fog]; scene.fog.near=4; scene.fog.far=21; } for(const a of ACT){ if(a.isBot){ a.sg0=a.sight; a.sight=17; } } }
   else if(m.id==="fast"){ for(const a of ACT){ a.sp0=a.speed; a.speed*=1.5; } }
   else if(m.id==="same"){ const k=pick(["sniper","rainbow","minigun","launcher","shotgun","burst"]); sub="이번 판은 모두 "+WEAPONS[k].ic+" "+WEAPONS[k].n+"!";
     for(const a of ACT){ if(a.isBot){ a.wk0=a.wkey; a.wkey=k; a.pref=PREF[k]||11; a.ammo=WEAPONS[k].mag; a.relT=0; } }
     P.eq0=P.eq; P.eq=[k,k]; P.wi=0; P.wkey=k; P.relT=0; P.bq=0; P.ammo=[magOf(0),magOf(1)]; I.zoom=false; buildVM(k); UI.weapon(); }
   return sub; };
+/* 🎰 총 룰렛: 아웃시킨 사람의 총이 다른 총으로 (판이 끝나면 mutOff 가 원래 총으로 돌려줌) */
+const ROLL_W=["rifle","pistol","shotgun","burst","launcher","sniper","minigun","rainbow"];
+WOW.rollGun=function(a){ if(!a||!a.alive||M.phase!=="play") return; const cur=a===P?P.wkey:a.wkey; let k; do{ k=pick(ROLL_W); }while(k===cur);
+  if(a===P){ if(!P.eq0) P.eq0=P.eq; P.eq=[k,k]; P.wi=0; P.wkey=k; P.relT=0; P.bq=0; P.ammo=[magOf(0),magOf(1)]; I.zoom=false; buildVM(k); UI.weapon(); SFX.up();
+    UI.banner("🎰 "+WEAPONS[k].ic+" "+WEAPONS[k].n+"!","",1.1); }
+  else if(a.isBot){ if(!a.wk0) a.wk0=a.wkey; a.wkey=k; a.pref=PREF[k]||11; a.ammo=WEAPONS[k].mag; a.relT=0; if(a.av) floatText(_wv.set(a.pos.x,a.pos.y+2.6*(a.scale||1),a.pos.z),"🎰 "+WEAPONS[k].ic,"#ffd740",20,.9); } };
 WOW.rainDrop=function(){ const al=ACT.filter(a=>a.alive); if(!al.length) return; const t=pick(al), L=W.S-1.5, x=clamp(t.pos.x+rnd(-4.5,4.5),-L,L), z=clamp(t.pos.z+rnd(-4.5,4.5),-L,L);
   SKY.pos.set(x,0,z); _wv.set(x,.08,z); ring(_wv,0xff1744,3.2); _wv.y=17; spawnProj(SKY,"grenade",_wv.clone(),V3(0,-1,0),false,.5); };
 
