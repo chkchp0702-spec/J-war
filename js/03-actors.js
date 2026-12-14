@@ -50,11 +50,15 @@ function dirFrom(yaw,pitch,out){ const cp=Math.cos(pitch); return out.set(-Math.
 function fireMark(a,v){ const n=a===P?0:(a.streak||0); if(n<3){ if(v.fire) v.fire.visible=false; return; }
   if(!v.fire||v.fireN!==n){ if(v.fire){ v.g.remove(v.fire); v.fire.material.map.dispose(); v.fire.material.dispose(); } v.fire=makeLabel("🔥"+n+"연속",n>=5?"#ff5252":"#ffab40"); v.fire.position.y=2.62; v.fire.scale.set(1.5,.375,1); v.g.add(v.fire); v.fireN=n; }
   v.fire.visible=true; }
-function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)&&!WOW.rep){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false; if(v.fire) v.fire.visible=false;
+/* v34: ⏰ 마지막 15초 — 살아 있는 모두의 머리 위에 벽 너머로도 보이는 ▼ 표시(우리 편 초록 · 상대 빨강, 한 번만 만들어 돌려 씀) */
+function pingMark(a,v){ if(!(M.hunt&&M.type==="duel"&&M.phase==="play")||a===P){ if(v.ping) v.ping.visible=false; return; }
+  if(!v.ping){ v.ping=makeLabel("▼",P&&a.team===P.team?"#69f0ae":"#ff5252"); const m=v.ping.material; m.depthTest=false; m.fog=false; m.sizeAttenuation=false; v.ping.renderOrder=9; v.g.add(v.ping); }
+  const k=1+.18*Math.sin(M.t*9); v.ping.position.y=2.9+.1*Math.sin(M.t*4.5); v.ping.scale.set(.64*k,.16*k,1); v.ping.visible=true; }
+function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)&&!WOW.rep){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false; if(v.fire) v.fire.visible=false; if(v.ping) v.ping.visible=false;
       if(a.fl){ const f=a.fl; f.y-=20*dt; v.g.position.x+=f.x*dt; v.g.position.z+=f.z*dt; v.g.position.y=Math.max(a.pos.y,v.g.position.y+f.y*dt); v.g.rotation.x-=dt*11; v.g.rotation.z+=dt*6*f.s; v.g.scale.setScalar(a.scale*clamp(a.deadT/.3,.25,1));   /* v20: 뒤로 붕 날아가다 별가루로 펑 */
         if(a.deadT<=0){ _fp.copy(v.g.position); _fp.y+=.8; WOW.poof(_fp,a.col||0xffffff); a.fl=null; v.g.visible=false; } }
       else { const k=1-a.deadT/.6; v.g.rotation.x=Math.min(1.5,k*2.4); v.g.position.y=a.pos.y-Math.max(0,k-.7)*2.5; } } else v.g.visible=false; return; }
-  v.g.visible=!(a.inv>0&&Math.floor(a.inv*10)%2===0); v.label.visible=true; fireMark(a,v); v.g.rotation.x=0; v.g.scale.x=v.g.scale.z=a.scale; v.g.scale.y=a.scale*(a.hsc||1);
+  v.g.visible=!(a.inv>0&&Math.floor(a.inv*10)%2===0); v.label.visible=true; fireMark(a,v); pingMark(a,v); v.g.rotation.x=0; v.g.scale.x=v.g.scale.z=a.scale; v.g.scale.y=a.scale*(a.hsc||1);
   v.g.position.copy(a.pos); v.g.rotation.y=a.yaw; const sp=Math.hypot(a.vel.x,a.vel.z); a.walk+=dt*sp*2.3; const run=Math.min(1,sp/4), sw=Math.sin(a.walk)*run*.8;
   if(a.kick>0) a.kick=Math.max(0,a.kick-dt*7);
   if(!a.dance&&v.dz){ v.dz=0; v.armR.rotation.z=0; v.armL.rotation.y=v.armR.rotation.y=0; v.legL.rotation.z=v.legR.rotation.z=0; v.headG.rotation.y=v.headG.rotation.z=0; v.g.rotation.z=0; if(v.gun) v.gun.visible=true; }
@@ -272,7 +276,7 @@ function updateBot(b,dt){ if(!b.alive) return; const frozen=M.freeze>0||M.phase!
   if(b.slowT>0) b.slowT-=dt; if(b.inv>0) b.inv-=dt;
   b.think-=dt; if(b.think<=0){ b.think=.14+Math.random()*.08; b.target=botPickTarget(b); const t=b.target; let see=false;
     if(t){ eyeOf(b,_be); _bt.set(t.pos.x,t.pos.y+1.3*t.scale*(t.hsc||1),t.pos.z).sub(_be); const d=_bt.length(); _bt.multiplyScalar(1/d); see=d<(b.sight||60)&&rayWorld(_be,_bt,d)>=d-.05; }
-    if(see){ if(!b.see) b.seeT=0; b.last.copy(t.pos); b.hasLast=true; } b.see=see; botFlank(b,t); }
+    if(see){ if(!b.see) b.seeT=0; b.last.copy(t.pos); b.hasLast=true; } else if(t&&M.hunt&&M.type==="duel"){ b.last.copy(t.pos); b.hasLast=true; }   /* v34: 마지막 15초엔 봇도 내 위치를 알고 찾아옴 */ b.see=see; botFlank(b,t); }
   const t=b.target; if(b.dodgeT>0) b.dodgeT-=dt; if(b.regenT>0) b.regenT-=dt; else if(!b.robot&&b.hp<b.maxhp) b.hp=Math.min(b.maxhp,b.hp+6*dt);
   let wx=0, wz=0, sp=b.speed*(b.slowT>0?.5:1)*(b.dodgeT>0?2.3:1);
   if(t&&!frozen){ const dx=t.pos.x-b.pos.x, dz=t.pos.z-b.pos.z, dist=Math.hypot(dx,dz)||.01; b.seeT+=dt;

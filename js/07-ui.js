@@ -15,7 +15,7 @@ const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
   banner(t,sub,sec){ const b=$("banner"); b.innerHTML=esc(t)+(sub?"<small>"+esc(sub)+"</small>":""); b.classList.remove("s"); void b.offsetWidth; b.classList.add("s"); UI.bT=sec||1.5; },
   streak(t){ const s=$("streak"); s.textContent="🔥 "+t; s.classList.remove("s"); void s.offsetWidth; s.classList.add("s"); UI.sT=1.6; WOW.say(t.replace(/[^가-힣 ]/g,"")); jingle([880,1175,1568],.06,"square",.12); },
   score(l,r,hide){ $("scL").style.display=$("scR").style.display=hide?"none":""; $("scL").textContent=l; $("scR").textContent=r; },
-  timer(sec,txt){ const el=$("timer"); if(txt){ if(el.textContent!==txt) el.textContent=txt; return; } const s=Math.max(0,Math.ceil(sec)), v=Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); if(el.textContent!==v) el.textContent=v; },
+  timer(sec,txt){ const el=$("timer"); const h=!txt&&sec>0&&sec<=15; if(el._h!==h){ el._h=h; el.classList.toggle("hurry",h); } if(txt){ if(el.textContent!==txt) el.textContent=txt; return; } const s=Math.max(0,Math.ceil(sec)), v=Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); if(el.textContent!==v) el.textContent=v; },
   board(rows){ $("board").innerHTML=rows.map((r,i)=>`<div class="${r.me?"me":""}"><span>${i+1}. ${esc(r.n)}</span><b>${r.k}</b></div>`).join(""); },
   net(t){ const p=$("netPill"); p.textContent=t; p.classList.toggle("hide",!t); },
   hud(dt){ if(!P) return; const hp=clamp(P.hp/P.maxhp,0,1), hw=Math.round(hp*1000)/10; if(UI.hW!==hw){ UI.hW=hw; $("hpFill").style.width=hw+"%"; }

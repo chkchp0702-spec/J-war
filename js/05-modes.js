@@ -34,7 +34,7 @@ function startDuel(n,party){ n=clamp(n|0,1,5); const map=pick(MAP_KEYS), m=MAPS[
   duelRound(); }
 function duelRound(){ M.round++; for(const p of PROJ) fxG.remove(p.m); PROJ.length=0;
   for(const a of ACT){ placeActor(a,a.home[0],a.home[1],a.team===0?0:Math.PI); a.inv=0; } boxSpawn();
-  const a=M.sc[0], b=M.sc[1], mp=M.need-1; M.phase="play"; M.freeze=M.round===1?5.2:4.2; M.rt=75; M.fb=0; WOW.recReset(); UI.score(a,b); UI.mp(a===mp,b===mp); const rule=(M.need*2-1)+"전 "+M.need+"선승";
+  const a=M.sc[0], b=M.sc[1], mp=M.need-1; M.phase="play"; M.freeze=M.round===1?5.2:4.2; M.rt=75; M.fb=0; M.hunt=0; WOW.recReset(); UI.score(a,b); UI.mp(a===mp,b===mp); const rule=(M.need*2-1)+"전 "+M.need+"선승";
   if(M.round===1){ const nm=t=>ACT.filter(x=>x.team===t).map(x=>x.name); WOW.startIntro(MAPS[M.map].ic+" "+MAPS[M.map].n,M.party?"🎲 깜짝 결투 · "+rule+" · 2라운드부터 판마다 깜짝 규칙!":M.n+" 대 "+M.n+" 결투 · "+rule,nm(0),nm(1)); return; }
   if(M.party){ const sub=WOW.mutOn(); jingle([523,784,1047],.09,"square",.14); UI.banner("🎲 "+M.mut.ic+" "+M.mut.n,sub,2.4); WOW.say("깜짝 규칙! "+M.mut.n); return; }
   if(a===mp||b===mp){ jingle([659,659,988],.12,"square",.16);
@@ -48,7 +48,8 @@ function duelEndRound(w){ M.phase="roundEnd"; M.sc[w]++; M.pt=2.8; WOW.slow(.85,
   for(const a of ACT) if(a.isBot&&a.alive&&a.team===w) startDance(a,pick(DANCES).id,last?3:2);   /* 이긴 팀 봇은 춤을 춤 */
   if(last) WOW.say(w===0?"승리!":"패배");
   if(w===0){ UI.banner(last?"🏆 결투 승리!":"라운드 승리!",M.sc[0]+" : "+M.sc[1],2.2); jingle([784,1047],.1); } else { UI.banner(last?"결투 패배":"라운드 패배",last?M.sc[0]+" : "+M.sc[1]:"다음 판에 뒤집자!",2.2); tone(220,.3,"triangle",.2,150); } }
-function updateDuel(dt){ if(M.phase==="play"&&M.freeze<=0){ M.rt-=dt; UI.timer(M.rt); if(M.mut&&M.mut.id==="rain"&&(M.rainT-=dt)<=0){ M.rainT=rnd(.6,1.2); WOW.rainDrop(); }
+function updateDuel(dt){ if(M.phase==="play"&&M.freeze<=0){ M.rt-=dt; UI.timer(M.rt); if(M.rt<=15&&!M.hunt){ M.hunt=1; jingle([880,660,880],.1,"square",.15); UI.banner("⏰ 마지막 15초!","모두의 위치가 보여요 — 숨지 말고 싸워요!",1.8); WOW.say("15초! 위치 공개!"); }   /* v34: 마지막 15초 위치 공개(봇도 똑같이 앎) */
+    if(M.mut&&M.mut.id==="rain"&&(M.rainT-=dt)<=0){ M.rainT=rnd(.6,1.2); WOW.rainDrop(); }
     if(M.rt<=0){ let h0=0,h1=0; for(const a of ACT){ if(!a.alive) continue; if(a.team===0) h0+=a.hp; else h1+=a.hp; } duelEndRound(h0>=h1?0:1); } }
   else if(M.phase==="roundEnd"){ M.pt-=dt; if(M.pt<=0){ if(M.sc[0]>=M.need||M.sc[1]>=M.need){ const win=M.sc[0]>M.sc[1]; WOW.mutOff(); WOW.startRep(M.lastBy,M.lastT,M.lastW,()=>WOW.startCele(ACT.filter(a=>a.team===(win?0:1)),win,win?5.4:3.4,()=>endDuel(win))); } else duelRound(); } }
   else if(M.phase==="replay") WOW.repTick(dt); else if(M.phase==="cele") WOW.celeTick(dt); }
