@@ -141,7 +141,7 @@ function buildMap(key){ const m=MAPS[key]; W.key=key;
   buildProps(m);
   addBox(0,0,S+.5,2*S+2,7,1,m.wall); addBox(0,0,-S-.5,2*S+2,7,1,m.wall); addBox(S+.5,0,0,1,7,2*S,m.wall); addBox(-S-.5,0,0,1,7,2*S,m.wall);
   { const ac=matB(m.dark?0x00e5ff:0xffffff), ac2=matB(m.dark?0xff4081:0xffc107); [[0,S-.04,2*S,.06],[0,-S+.04,2*S,.06],[S-.04,0,.06,2*S],[-S+.04,0,.06,2*S]].forEach(p=>{ const a=new THREE.Mesh(UNIT,ac); a.scale.set(p[2],.22,p[3]); a.position.set(p[0],3.2,p[1]); const b=new THREE.Mesh(UNIT,ac2); b.scale.set(p[2],.5,p[3]); b.position.set(p[0],.25,p[1]); worldG.add(a,b); }); }
-  buildGrid(); buildDeco(m); WOW.deco(m); }
+  buildGrid(); buildDeco(m); buildFar(m,hor); WOW.deco(m); }
 /* 맵 소품(v9): 벽 가까운 정해진 자리에만 세운다 — 친구와 대결에서도 모두 같은 곳. 부딪히고 뒤에 숨을 수 있다 */
 let PG;
 const PROPS = {
@@ -181,6 +181,36 @@ function buildDeco(m){ const S=m.S;
     { const c=document.createElement("canvas"); c.width=c.height=128; const x=c.getContext("2d"), g=x.createRadialGradient(64,64,4,64,64,64); g.addColorStop(0,"rgba(255,255,240,1)"); g.addColorStop(.25,"rgba(255,240,180,.7)"); g.addColorStop(1,"rgba(255,220,120,0)"); x.fillStyle=g; x.fillRect(0,0,128,128);
       const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,fog:false,depthWrite:false})); sp.position.copy(sun.position).normalize().multiplyScalar(230); sp.scale.set(110,110,1); sp.userData.own=3; worldG.add(sp); }
     for(let i=0;i<7;i++){ const cl=new THREE.Mesh(UNIT,matB(0xffffff)); cl.scale.set(rnd(10,20),2.5,rnd(6,10)); cl.position.set(rnd(-90,90),rnd(32,48),rnd(-90,90)); worldG.add(cl); W.spin.push(cl); } } }
+
+/* 먼 배경(v35): 맵 둘레에 그림 띠 2~3겹(산·빌딩·구름 실루엣) — 띠마다 그리기 1번, 멀수록 하늘색에 섞임 */
+const FAR_L = [[225,110,.62],[195,80,.38],[165,60,.16]];
+function buildFar(m,hor){ const hi=G.set.gfx>0, cw=hi?2048:1024, ch=hi?256:128, sk=W.key;
+  for(let li=0;li<(hi?3:2);li++){ const [r,H,k0]=FAR_L[li], k=k0*(sk==="desert"?.55:1), c=document.createElement("canvas"); c.width=cw; c.height=ch; const x=c.getContext("2d"), R=srnd(li*977+sk.charCodeAt(0)*131+sk.length*17), dy=hi?3:2;
+    const Y=y=>ch-(y+10)/H*ch, cl=new THREE.Color(), col=(h,kk)=>"#"+cl.setHex(h).lerp(hor,clamp(kk==null?k:kk,0,1)).getHexString();
+    const D=(pf,h,lit)=>{ const g=x.createLinearGradient(0,0,0,ch); g.addColorStop(0,col(h)); g.addColorStop(1,col(h,k+.3));
+      for(const [f,d] of [[col(lit==null?0xffffff:lit,k+.35),0],[g,dy]]){ x.fillStyle=f; x.beginPath(); for(const ox of [-cw,0,cw]) pf(ox,d); x.fill(); } };
+    const ridge=(base,amp,h,lit,jag)=>{ const fs=[1,2,3,5,8,13].map(f=>[f,R()*6.283,(R()+.4)/f]); const ys=[]; for(let i=0;i<=cw;i+=4){ let v=0; for(const [f,p,a] of fs) v+=Math.sin(i/cw*6.283*f+p)*a; if(jag) v+=(R()-.5)*jag; ys.push(v); }
+      D((ox,d)=>{ if(ox) return; x.moveTo(0,ch); ys.forEach((v,i)=>x.lineTo(i*4,Y(base+v*amp)+d)); x.lineTo(cw,ch); x.closePath(); },h,lit); };
+    const blocks=(n,w0,w1,h0,h1,cs,o)=>{ o=o||{}; for(let i=0;i<n;i++){ const bx=R()*cw, w=(w0+R()*(w1-w0))*cw/1024, top=h0+R()*(h1-h0), roof=o.roof&&R()<.5, ant=o.ant&&R()<.4, cc=cs[i%cs.length];
+      D((ox,d)=>{ const X=bx+ox; x.moveTo(X,ch); x.lineTo(X,Y(top)+d); if(roof) x.lineTo(X+w/2,Y(top)-w*.45+d); x.lineTo(X+w,Y(top)+d); x.lineTo(X+w,ch); x.closePath();
+        if(ant){ x.moveTo(X+w*.45,Y(top)+d); x.lineTo(X+w*.45,Y(top)-ch*.12+d); x.lineTo(X+w*.55,Y(top)-ch*.12+d); x.lineTo(X+w*.55,Y(top)+d); x.closePath(); } },cc,o.lit);
+      if(o.win){ const s=Math.max(2,w/7|0); for(let wy=Y(top)+s*1.5; wy<ch-s; wy+=s*1.8) for(let wx=bx+s*.8; wx<bx+w-s*1.2; wx+=s*1.6){ if(R()>o.win) continue; x.fillStyle=col(pick(o.wc),k*.5); for(const ox of [-cw,0,cw]) x.fillRect(wx+ox,wy,s*.8,s); } }
+      if(ant&&o.blink){ x.fillStyle=o.blink; for(const ox of [-cw,0,cw]){ x.beginPath(); x.arc(bx+w/2+ox,Y(top)-ch*.12,dy+1,0,6.283); x.fill(); } } } };
+    const puffs=(n,y0,y1,s0,s1,h,lit,trunk)=>{ for(let i=0;i<n;i++){ const bx=R()*cw, y=y0+R()*(y1-y0), s=(s0+R()*(s1-s0))*ch, bs=[[0,0,1],[-.8,.35,.7],[.8,.3,.75],[-.4,-.25,.6],[.45,-.2,.65]].slice(0,3+(R()*3|0));
+      if(trunk){ x.fillStyle=col(trunk); for(const ox of [-cw,0,cw]) x.fillRect(bx+ox-s*.12,Y(y),s*.24,ch); }
+      D((ox,d)=>{ for(const [a,b,q] of bs){ const cx=bx+ox+a*s, cy=Y(y)-b*s+d; x.moveTo(cx+s*q,cy); x.arc(cx,cy,s*q,0,6.283); } if(!trunk){ x.moveTo(bx+ox-s*1.4,Y(y)+d); x.lineTo(bx+ox+s*1.4,Y(y)+d); x.lineTo(bx+ox+s*1.4,ch); x.lineTo(bx+ox-s*1.4,ch); x.closePath(); } },h,lit); } };
+    const mesa=(n,h)=>{ for(let i=0;i<n;i++){ const bx=R()*cw, w=(60+R()*140)*cw/1024, top=48+R()*22, sl=w*(.15+R()*.15);
+      D((ox,d)=>{ const X=bx+ox; x.moveTo(X-sl,ch); x.lineTo(X,Y(top)+d); x.lineTo(X+w,Y(top)+d); x.lineTo(X+w+sl,ch); x.closePath(); },h,0xffe0b2); } };
+    const lay={
+      toy:[()=>ridge(52,9,0x66bb6a), ()=>blocks(34,22,46,30,60,[0xff8a65,0x4fc3f7,0xffd54f,0x81c784,0xba68c8],{roof:1,win:.7,wc:[0xffffff,0xfff59d]}), ()=>puffs(26,30,40,.05,.09,0x43a047,0xc5e1a5,0x6d4c41)],
+      desert:[()=>mesa(9,0x9c4f2e), ()=>ridge(38,7,0xc27a3e,0xffe0b2), ()=>{ ridge(28,4,0xb5793f,0xffe0b2); blocks(10,5,8,30,40,[0x558b2f],{lit:0xaed581}); }],
+      space:[()=>ridge(50,12,0x3949ab,0x9fa8da,1.2), ()=>blocks(22,10,26,36,62,[0x283593,0x303f9f],{ant:1,blink:"#ff4081",win:.35,wc:[0x00e5ff,0xff4081,0xffeb3b],lit:0x7986cb}), ()=>ridge(32,6,0x1a237e,0x5c6bc0,1.5)],
+      cloud:[()=>puffs(22,50,62,.12,.2,0xffffff,0xffffff), ()=>puffs(20,40,50,.1,.16,0xf3e5f5,0xffffff), ()=>puffs(18,32,40,.08,.13,0xe1bee7,0xffffff)],
+      neon:[()=>blocks(46,18,38,44,82,[0x1a1040,0x24145a],{ant:1,blink:"#ff1744",win:.4,wc:[0x00e5ff,0xff4081,0xffd740],lit:0x7c4dff}), ()=>blocks(38,22,44,38,64,[0x1d1248,0x2a1660],{win:.45,wc:[0x00e5ff,0xff4081,0xffd740],lit:0xb388ff}), ()=>blocks(30,26,52,30,48,[0x140c34],{roof:1,win:.5,wc:[0x18ffff,0xff80ab],lit:0xea80fc})],
+    }[sk]||null; if(!lay) return; lay[li]();
+    const t=new THREE.CanvasTexture(c); t.wrapS=THREE.RepeatWrapping;
+    const me=new THREE.Mesh(new THREE.CylinderGeometry(r,r,H,hi?64:40,1,true),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.BackSide,fog:false,depthWrite:false}));
+    me.position.y=H/2-10; me.rotation.y=li*1.7; me.renderOrder=-4+li; me.userData.own=1; worldG.add(me); } }
 
 /* 길찾기 격자 (1칸 = 1걸음) */
 function buildGrid(){ const S=W.S,n=2*S; W.gn=n; const g=W.grid=new Uint8Array(n*n);
