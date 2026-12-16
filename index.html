@@ -89,6 +89,11 @@ body.touch #ammoBar{margin:4px auto 3px}
 #banner{position:absolute;left:0;right:0;top:20%;text-align:center;font-weight:900;font-size:44px;letter-spacing:1px;text-shadow:0 3px 0 #000,0 0 18px rgba(255,200,0,.8);opacity:0;transform:scale(.6);transition:opacity .25s,transform .25s}
 #banner.s{opacity:1;transform:scale(1)}
 #banner small{display:block;font-size:18px;margin-top:4px;text-shadow:0 2px 3px #000}
+#banner .mvp{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 12px 4px 6px;border-radius:16px;background:rgba(10,14,30,.72);border:2px solid #ffd740;font-size:15px;font-style:normal;letter-spacing:0;text-shadow:none;animation:mvpIn .5s .35s both cubic-bezier(.2,1.6,.4,1)}
+#banner .mvp.me{background:linear-gradient(90deg,#8a5a00,#c98d00);box-shadow:0 0 14px rgba(255,215,64,.8)}
+#banner .mvp i{width:16px;height:16px;border-radius:50%;border:2px solid #fff}
+#banner .mvp b{font-size:11px;padding:1px 6px;border-radius:8px;background:#ff5252}#banner .mvp b.l{background:#43a047}
+@keyframes mvpIn{from{opacity:0;transform:translateY(10px) scale(.6)}to{opacity:1;transform:none}}
 #streak{position:absolute;left:0;right:0;top:60%;text-align:center;font-weight:900;font-size:26px;color:#ffd740;text-shadow:0 2px 0 #000;opacity:0;transition:opacity .3s}
 #streak.s{opacity:1}
 #floats{position:absolute;inset:0;overflow:hidden}
@@ -331,13 +336,13 @@ body.cine #bars:before,body.cine #bars:after{height:10vh}
 <div id="rot"><b>📱↪️</b>휴대폰을 가로로 돌려 주세요</div>
 
 <script src="three.min.js"></script>
-<script src="js/01-data.js?v=35"></script>
-<script src="js/02-core.js?v=35"></script>
-<script src="js/03-actors.js?v=35"></script>
-<script src="js/04-player.js?v=35"></script>
-<script src="js/05-modes.js?v=35"></script>
-<script src="js/06-net.js?v=35"></script>
-<script src="js/06b-wow.js?v=35"></script>
-<script src="js/07-ui.js?v=35"></script>
+<script src="js/01-data.js?v=36"></script>
+<script src="js/02-core.js?v=36"></script>
+<script src="js/03-actors.js?v=36"></script>
+<script src="js/04-player.js?v=36"></script>
+<script src="js/05-modes.js?v=36"></script>
+<script src="js/06-net.js?v=36"></script>
+<script src="js/06b-wow.js?v=36"></script>
+<script src="js/07-ui.js?v=36"></script>
 </body>
 </html>

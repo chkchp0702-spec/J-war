@@ -16,7 +16,7 @@ function grant(keys,xp){ const lv0=lvOf(G.xp); G.xp+=xp; const lv1=lvOf(G.xp), b
 function beginMatch(type,map){ clearActors(); clearFX(); buildMap(map); Object.assign(M,{active:true,paused:false,type,map,t:0,kills:0,hs:0,freeze:0,botDmg:1,phase:"play",pt:0,pwT:9,fb:0,md:0,lastBy:null,lastT:null,lastW:"",champ:null,party:false,mut:null,mutLast:""}); WOW.reset();
   resetInput(); UI.mp(0,0); UI.showGame(); }
 function stopMatch(){ WOW.reset(); M.active=false; M.paused=false; M.phase=""; resetInput(); if(document.exitPointerLock) document.exitPointerLock(); }
-function onKillCommon(t,by,info){ const first=!M.fb; M.fb=1; M.lastBy=by; M.lastT=t; M.lastW=info.w||""; M.lastKt=M.t; { const fc=x=>x===P?"y":(P&&x.team===P.team?"l":"r"); UI.feed(by?by.name:"",t.name,info.w&&WEAPONS[info.w]?WEAPONS[info.w].ic:"💥",by===P||t===P,by?fc(by):"",fc(t)); }
+function onKillCommon(t,by,info){ const first=!M.fb; M.fb=1; if(by&&by!==t&&by.team!==t.team) by.rk=(by.rk||0)+1; M.lastBy=by; M.lastT=t; M.lastW=info.w||""; M.lastKt=M.t; { const fc=x=>x===P?"y":(P&&x.team===P.team?"l":"r"); UI.feed(by?by.name:"",t.name,info.w&&WEAPONS[info.w]?WEAPONS[info.w].ic:"💥",by===P||t===P,by?fc(by):"",fc(t)); }
   if(by===P){ if(info.w==="knife") bump("knife",1); if(WKEYS.indexOf(info.w)>=0){ G.wk[info.w]=(G.wk[info.w]||0)+1; if(STAR_AT.indexOf(G.wk[info.w])>=0) toast(WEAPONS[info.w].n+" 숙련도 ★"+stars(info.w)+" 달성! 🎨 "+SKIN[stars(info.w)]+" 무늬"); if(info.w===P.wkey) buildVM(P.wkey); } if(P.supT<=0) P.sup=Math.min(100,P.sup+12); M.kills++; G.stat.k++; bump("kills",1); if(info.head){ M.hs++; G.stat.hs++; bump("hs",1); }
     WOW.medals(t,info,first); bump("streak",P.streak); const s=P.streak; if(s>=2) UI.streak(s===2?"더블 아웃!":s===3?"트리플 아웃! 현상금이 붙었어요":s===4?"막을 수 없어!":"전설이다!! ×"+s); } }
 function usedNames(){ const u={}; ACT.forEach(a=>u[a.name]=1); return u; }
@@ -33,7 +33,7 @@ function startDuel(n,party){ n=clamp(n|0,1,5); const map=pick(MAP_KEYS), m=MAPS[
   for(let i=0;i<n;i++){ const b=addBot({name:botName(),team:1,col:0xff5252,lcol:"#ff8a80",wkey:pick(wp),skill}); b.home=[-sp[i][0],-sp[i][1]]; }
   duelRound(); }
 function duelRound(){ M.round++; for(const p of PROJ) fxG.remove(p.m); PROJ.length=0;
-  for(const a of ACT){ placeActor(a,a.home[0],a.home[1],a.team===0?0:Math.PI); a.inv=0; } boxSpawn();
+  for(const a of ACT){ placeActor(a,a.home[0],a.home[1],a.team===0?0:Math.PI); a.inv=0; a.rk=0; } boxSpawn();
   const a=M.sc[0], b=M.sc[1], mp=M.need-1; M.phase="play"; M.freeze=M.round===1?5.2:4.2; M.rt=75; M.fb=0; M.hunt=0; WOW.recReset(); UI.score(a,b); UI.mp(a===mp,b===mp); const rule=(M.need*2-1)+"전 "+M.need+"선승";
   if(M.round===1){ const nm=t=>ACT.filter(x=>x.team===t).map(x=>x.name); WOW.startIntro(MAPS[M.map].ic+" "+MAPS[M.map].n,M.party?"🎲 깜짝 결투 · "+rule+" · 2라운드부터 판마다 깜짝 규칙!":M.n+" 대 "+M.n+" 결투 · "+rule,nm(0),nm(1)); return; }
   if(M.party){ const sub=WOW.mutOn(); jingle([523,784,1047],.09,"square",.14); UI.banner("🎲 "+M.mut.ic+" "+M.mut.n,sub,2.4); WOW.say("깜짝 규칙! "+M.mut.n); return; }
@@ -47,7 +47,10 @@ function duelKill(t,by,info){ onKillCommon(t,by,info); if(M.phase!=="play") retu
 function duelEndRound(w){ M.phase="roundEnd"; M.sc[w]++; M.pt=2.8; WOW.slow(.85,.22); if(w===0&&M.lastBy===P&&P.alive) setTimeout(()=>WOW.medal("final",1),420); UI.score(M.sc[0],M.sc[1]); const last=M.sc[w]>=M.need; if(last) UI.mp(0,0);
   for(const a of ACT) if(a.isBot&&a.alive&&a.team===w) startDance(a,pick(DANCES).id,last?3:2);   /* 이긴 팀 봇은 춤을 춤 */
   if(last) WOW.say(w===0?"승리!":"패배");
-  if(w===0){ UI.banner(last?"🏆 결투 승리!":"라운드 승리!",M.sc[0]+" : "+M.sc[1],2.2); jingle([784,1047],.1); } else { UI.banner(last?"결투 패배":"라운드 패배",last?M.sc[0]+" : "+M.sc[1]:"다음 판에 뒤집자!",2.2); tone(220,.3,"triangle",.2,150); } }
+  if(w===0){ UI.banner(last?"🏆 결투 승리!":"라운드 승리!",M.sc[0]+" : "+M.sc[1],2.2); jingle([784,1047],.1); } else { UI.banner(last?"결투 패배":"라운드 패배",last?M.sc[0]+" : "+M.sc[1]:"다음 판에 뒤집자!",2.2); tone(220,.3,"triangle",.2,150); } duelMvp(w); }
+/* v36: 이번 판 MVP — 라운드에서 가장 많이 아웃시킨 사람(같으면 이긴 팀·살아 있는 쪽) */
+function duelMvp(w){ let b=null; for(const a of ACT){ const k=a.rk||0; if(!k) continue; if(!b||k>b.rk||(k===b.rk&&((a.team===w)-(b.team===w)||(a.alive?1:0)-(b.alive?1:0))>0)) b=a; } if(!b) return;
+  const me=b===P, mine=P&&b.team===P.team; UI.mvpTag(b.name,b.rk,b.col||0x2979ff,me,mine); if(b.alive&&b.av){ _fp.copy(b.pos); _fp.y+=2.3; floatText(_fp,"⭐ MVP","#ffd740",26,2.4); } if(me){ setTimeout(()=>{ jingle([1047,1319],.08,"triangle",.12); WOW.say("MVP!"); },650); } }
 function updateDuel(dt){ if(M.phase==="play"&&M.freeze<=0){ M.rt-=dt; UI.timer(M.rt); if(M.rt<=15&&!M.hunt){ M.hunt=1; jingle([880,660,880],.1,"square",.15); UI.banner("⏰ 마지막 15초!","모두의 위치가 보여요 — 숨지 말고 싸워요!",1.8); WOW.say("15초! 위치 공개!"); }   /* v34: 마지막 15초 위치 공개(봇도 똑같이 앎) */
     if(M.mut&&M.mut.id==="rain"&&(M.rainT-=dt)<=0){ M.rainT=rnd(.6,1.2); WOW.rainDrop(); }
     if(M.rt<=0){ let h0=0,h1=0; for(const a of ACT){ if(!a.alive) continue; if(a.team===0) h0+=a.hp; else h1+=a.hp; } duelEndRound(h0>=h1?0:1); } }
