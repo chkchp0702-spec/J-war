@@ -146,7 +146,7 @@ function buildVM(key){ const g=VM.g; while(g.children.length) g.remove(g.childre
   VM.ch=null; VM.cor=null; VM.glw=null; VM.rbm=key==="rainbow"?main:null; const fat=key==="launcher"?.14:key==="shotgun"?.1:key==="minigun"?.13:.08, long=L>=.5;
   if(key==="knife"){ mk(.02,.1,.52,matB(0x80d8ff),0,.03,-.4); mk(.03,.13,.5,new THREE.MeshBasicMaterial({color:0x40c4ff,transparent:true,opacity:.35}),0,.03,-.4,1); mk(.1,.035,.05,light,0,.02,-.12); mk(.05,.055,.16,dark,0,.01,-.03); }
   else { mk(fat,fat*1.15,L,main,0,0,-L/2); if(st>=3){ const gc=new THREE.Color(st>=5?0xfff3b0:w.col).lerp(new THREE.Color(0xffffff),.35); VM.glw=new THREE.MeshBasicMaterial({color:gc,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}); [-1,1].forEach(sd=>mk(.012,.014,L*.8,VM.glw,sd*(fat/2+.004),-fat*.18,-L*.5,1)); } mk(fat*.55,.02,L*.7,dark,0,fat*.6,-L*.5,1); mk(fat+.006,.028,L*.45,light,0,-.012,-L*.45,1);
-    mk(.055,.15,.07,dark,0,-.11,-.07); if(key!=="pistol"&&key!=="rainbow") mk(.05,.17,.085,dark,0,-.13,-L*.42); if(long) mk(fat*.8,fat*1.35,.17,dark,0,-.015,.085);
+    mk(.055,.15,.07,dark,0,-.11,-.07); VM.mag=key==="pistol"?mk(.052,.05,.072,light,0,-.2,-.07):key==="rainbow"?mk(.052,.05,.072,matB(0x80d8ff),0,-.2,-.07):mk(.05,.17,.085,dark,0,-.13,-L*.42); if(long) mk(fat*.8,fat*1.35,.17,dark,0,-.015,.085);
     if(key==="minigun"){ [[-.035,.03],[.035,.03],[0,-.035]].forEach(p=>mk(.035,.035,.3,dark,p[0],p[1],-L-.13,1)); mk(.15,.15,.05,dark,0,0,-L+.02); }
     else if(key==="launcher"){ mk(.17,.17,.06,dark,0,0,-L+.01); mk(.11,.11,.11,matB(0xffb74d),0,0,-L-.05,1); mk(.05,.1,.12,light,0,.1,-L*.45,1); mk(.16,.16,.14,dark,0,-.02,-L*.5); }
     else if(key==="rainbow"){ [0xff5252,0xffd740,0x69f0ae,0x40c4ff,0xb388ff].forEach((c,i)=>mk(fat+.012,fat*1.15+.012,.035,matB(c),0,0,-L*.25-i*L*.14,1)); mk(.03,.03,.25,matB(0xffffff),0,0,-L-.1,1); mk(.1,.03,L*.6,light,0,.06,-L*.5,1);
@@ -155,14 +155,26 @@ function buildVM(key){ const g=VM.g; while(g.children.length) g.remove(g.childre
     else { mk(.045,.045,L*.4,dark,0,.005,-L-L*.15); mk(.06,.06,.05,light,0,.005,-L-L*.33,1); }
     if(key==="sniper"){ mk(.06,.06,.26,dark,0,.085,-L*.45); mk(.07,.07,.03,matB(0x40c4ff),0,.085,-L*.45-.14,1); }
     else mk(.02,.035,.02,light,0,fat*.6+.02,-L+.04,1); }
+  VM.bolt=mk(.022,.03,.06,light,-(fat/2+.012),.02,-.12,1); if(key==="knife"){ VM.mag=null; VM.bolt=null; }   /* v37 장전: 탄창·노리쇠 손잡이 */
   mk(.085,.09,.1,skin,0,-.15,-.06); const s1=mk(.11,.11,.36,slv,.03,-.2,.13); s1.rotation.x=-.25;                                    /* 오른손 · 소매 */
-  if(long){ mk(.08,.07,.1,skin,-.01,-fat*.95,-L*.62); const s2=mk(.1,.1,.4,slv,-.13,-.16,-L*.62+.2); s2.rotation.y=.62; s2.rotation.x=-.2; }   /* 왼손 받침 */
+  VM.lh=null; VM.ls=null; if(key!=="knife"){ const lh=long?mk(.08,.07,.1,skin,-.01,-fat*.95,-L*.62):mk(.08,.07,.1,skin,-.06,-.3,-.02), s2=long?mk(.1,.1,.4,slv,-.13,-.16,-L*.62+.2):mk(.1,.1,.4,slv,-.18,-.35,.15); s2.rotation.y=.62; s2.rotation.x=-.2;   /* 왼손 받침(짧은 총은 장전 때만 보임) */
+    lh.visible=s2.visible=long; VM.lh=lh; VM.ls=s2; VM.lng=long; [lh,s2,VM.mag,VM.bolt].forEach(o=>{ if(o) o.userData.b=o.position.clone(); }); }
   VM.fl=new THREE.Mesh(new THREE.OctahedronGeometry(.09),new THREE.MeshBasicMaterial({color:0xfff59d,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false})); VM.fl.position.set(0,0,-L-(key==="pistol"?.16:.3)); VM.fl.visible=false; g.add(VM.fl); VM.len=L; g.scale.setScalar(.6); }
+/* v37 장전 동작: 탄창이 툭 빠짐 → 왼손이 새 탄창을 밑에서 끼움(딸깍) → 노리쇠 손잡이 뒤로 철컥. rp<0 이면 제자리 */
+const rss=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+function relAnim(p){ const m=VM.mag, h=VM.lh, sl=VM.ls, bo=VM.bolt; if(!m||!m.userData.b) return; const on=p>=0;
+  let dy=0, vis=true; if(on){ if(p<.12) dy=0; else if(p<.36){ const t=(p-.12)/.24; dy=-t*t*.55; vis=t<.85; } else if(p<.5){ dy=-.3; vis=false; } else if(p<.68) dy=-.3*(1-rss(.5,.68,p)); }
+  m.position.copy(m.userData.b); m.position.y+=dy; m.visible=vis;
+  if(on){ const ph=p<.68?0:p<.78?1:p<.86?2:3; if(ph!==VM.rph){ if(ph===1){ tone(620,.035,"square",.1); VM.kick=Math.max(VM.kick,.35); } else if(ph===2) tone(380,.04,"square",.09,180); else if(ph===3){ tone(1150,.03,"square",.1); VM.kick=Math.max(VM.kick,.25); } VM.rph=ph; } } else VM.rph=-1;
+  if(bo){ const bz=!on||p<.76?0:p<.84?rss(.76,.84,p)*.08:.08*(1-rss(.84,.87,p)); bo.position.copy(bo.userData.b); bo.position.z+=bz; }
+  if(h){ const w=on?rss(.03,.12,p)*(1-rss(.7,.86,p)):0, hb=h.userData.b, mb=m.userData.b, hy=Math.max(dy,-.32);
+    h.position.set(hb.x+(mb.x-.035-hb.x)*w, hb.y+(mb.y-.1+hy-hb.y)*w, hb.z+(mb.z-hb.z)*w); sl.position.copy(sl.userData.b).add(h.position).sub(hb); h.visible=sl.visible=VM.lng||w>.02; } }
 function updateVM(dt){ const g=VM.g; if(!P){ g.visible=false; return; } g.visible=P.alive&&!scoped()&&!P.dance&&M.active&&!WOW.intro&&!WOW.cele&&!WOW.rep; if(VM.rbm) VM.rbm.color.setHSL((performance.now()/700)%1,.9,.55); if(VM.glw) VM.glw.opacity=.55+.4*Math.abs(Math.sin(performance.now()/380)); if(VM.cor){ const h=(performance.now()/700)%1; VM.cor.material.color.setHSL((h+.5)%1,1,.7); VM.cor.material.opacity=.55+.35*Math.abs(Math.sin(performance.now()/120))+(VM.flash>0?.3:0); }
   if(VM.kick>0) VM.kick=Math.max(0,VM.kick-dt*9); VM.swx*=Math.exp(-10*dt); VM.swy*=Math.exp(-10*dt);
   const b=Math.sin(P.bob)*.012, b2=Math.abs(Math.cos(P.bob))*.012; let rx=VM.kick*.13, y=-.165-b2, z=-.36+VM.kick*.06;
-  if(P.swT>0) y-=P.swT*1.2; if(P.relT>0){ const k=Math.sin(Math.PI*(1-P.relT/P.relFull)); y-=k*.16; rx-=k*.9; }
-  g.position.set(.2+b-clamp(VM.swx,-.05,.05),y+clamp(VM.swy,-.04,.04),z); g.rotation.set(rx,.04-clamp(VM.swx,-.05,.05),0); if(VM.slash>0){ VM.slash-=dt; const k=Math.max(0,VM.slash)/.22; g.rotation.z=-k*1.5; g.rotation.y+=k*.9; g.position.x-=k*.22; g.position.z-=k*.12; }
+  if(P.swT>0) y-=P.swT*1.2; let rz=0, rp=-1; if(P.relT>0&&P.relFull>0){ rp=clamp(1-P.relT/P.relFull,0,1); const k=Math.sin(Math.PI*rp); y-=k*.05; rx+=k*.22; rz=-k*.42; }
+  relAnim(rp);
+  g.position.set(.2+b-clamp(VM.swx,-.05,.05),y+clamp(VM.swy,-.04,.04),z); g.rotation.set(rx,.04-clamp(VM.swx,-.05,.05),rz); if(VM.slash>0){ VM.slash-=dt; const k=Math.max(0,VM.slash)/.22; g.rotation.z=-k*1.5; g.rotation.y+=k*.9; g.position.x-=k*.22; g.position.z-=k*.12; }
   const c=P.chg||0; if(VM.cgv!==c){ VM.cgv=c; $("cross").style.setProperty("--c",c>0?(.25+.75*c).toFixed(2):0); }   /* 모으는 동안 조준점에 줄어드는 고리 */
   if(VM.ch){ VM.ch.scale.setScalar(.03+.11*c+(c>=1?Math.random()*.03:0)); VM.ch.rotation.z+=dt*(2+10*c); }
   if(VM.fl){ VM.flash-=dt; VM.fl.visible=VM.flash>0&&!WEAPONS[P.wkey].proj; if(VM.fl.visible){ if(VM.rbm) VM.fl.material.color.setHSL((performance.now()/700)%1,1,.75); else VM.fl.material.color.setHex(0xfff59d); VM.fl.rotation.z=Math.random()*6; VM.fl.scale.setScalar(rnd(.8,1.5)); } } }
