@@ -40,7 +40,7 @@ WOW.medals=function(t,info,first){ if(!P) return; const L=[], w=info.w, d=Math.h
   if(M.type==="duel"&&M.n>1&&P.alive&&teamAlive(0)===1&&teamAlive(1)===0) L.push("clutch");
   if(w==="knife") L.push(info.head?"back":"blade"); else if(info.head) L.push("head");
   if(info.rf) L.push("mirror"); if(w==="grenade"||w==="launcher") L.push("boom");
-  if(d>38&&w!=="knife") L.push("long"); if(P.alive&&!P.ground) L.push("air"); if(P.slideT>0) L.push("slide"); if(P.alive&&P.hp<25) L.push("close");
+  if(d>38&&w!=="knife") L.push("long"); if(P.alive&&!P.ground) L.push("air"); if(P.wkT>0&&!P.ground) L.push("wkick"); if(P.slideT>0) L.push("slide"); if(P.alive&&P.hp<25) L.push("close");
   if(w==="sniper"&&!I.zoom) L.push("noscope"); if(P.dashT>0&&w!=="knife") L.push("dash");
   const wd=WEAPONS[w], am=P.ammo[P.wi], k=P.mk; if(wd&&!wd.proj&&w!=="knife"&&w===P.wkey){ if(k&&k.w===w&&k.wi===P.wi&&am<k.am) L.push("mag2"); P.mk={w,wi:P.wi,am}; } else P.mk=null;   /* 장전하면 총알이 늘어나서 끊김 */
   for(const id of L) WOW.mdAdd(id);

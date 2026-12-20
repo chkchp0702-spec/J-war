@@ -289,7 +289,8 @@ function updateBot(b,dt){ if(!b.alive) return; const frozen=M.freeze>0||M.phase!
       if(fl){ b.strafe=b.flk; b.strafeT=.6; b.flks=(b.flks||0)+dt; } else{ b.strafeT-=dt; if(b.strafeT<=0||b.wall){ b.strafe=-b.strafe; b.strafeT=rnd(.7,2.2); } }
       const sw=fl?1:.75, px=-dz/dist*b.strafe*sw/.75, pz=dx/dist*b.strafe*sw/.75; let f=0; if(dist>b.pref+3) f=1; else if(dist<b.pref-3) f=-.8; if(b.hp<b.maxhp*.3&&b.skill>.3&&!b.robot) f=-1;   /* 체력이 적으면 물러나서 회복 */
       wx=px*.75+dx/dist*f; wz=pz*.75+dz/dist*f; if(f>0&&path){ wx=px*.5+_mv.x; wz=pz*.5+_mv.z; }
-      b.jumpT-=dt; if(b.jumpT<=0&&b.ground){ b.jumpT=rnd(2.5,7); if(b.skill>.3) b.vel.y=8.4; } }
+      b.jumpT-=dt; if(b.jumpT<=0&&b.ground){ b.jumpT=rnd(2.5,7); if(b.skill>.3) b.vel.y=8.4; }
+      if(b.ground){ b.wkN=0; b.wkL=-1; b.wkQ=Math.random()<b.skill*.75; } else if(b.wkQ&&b.vel.y<4){ const q=wallNear(b); if(q){ b.wkQ=false; wallKick(b,q); b.strafe=(-dz*q.x+dx*q.z)>=0?1:-1; b.strafeT=rnd(.7,1.4); } } }   /* v38: 실력 있는 봇도 뛰다가 벽을 차고 피함 */
     else if(path){ wx=_mv.x; wz=_mv.z; }
     const l=Math.hypot(wx,wz); if(l>1){ wx/=l; wz/=l; }
     /* 조준 */
@@ -308,6 +309,18 @@ function updateBot(b,dt){ if(!b.alive) return; const frozen=M.freeze>0||M.phase!
   const k=1-Math.exp(-(b.ground?9:2)*dt); b.vel.x+=(wx*sp-b.vel.x)*k; b.vel.z+=(wz*sp-b.vel.z)*k;
   moveActor(b,dt); padCheck(b);
   if(!frozen&&Math.hypot(wx,wz)>.5&&Math.hypot(b.vel.x,b.vel.z)<.6){ b.stuck=(b.stuck||0)+dt; if(b.stuck>.7){ b.stuck=0; b.strafe=-b.strafe; b.fieldT=0; if(b.ground) b.vel.y=8.4; } } else b.stuck=0; }
+/* 🧱 벽 차기(v38): 공중에서 벽·상자 옆면 가까이(.34m)에 있으면 그 벽을 {n:번호+면, x,z:벽에서 바깥쪽} 로 알려 줌. 바로 앞에 찬 면은 빼서 벽 하나를 계속 타고 오를 수 없음 */
+const WK = {x:0,z:0,n:-1}, WK_N = 2;
+function wallNear(a){ if(a.ground||(a.wkN||0)>=WK_N) return null; const B=W.boxes, r=a.r, R=r+.34, px=a.pos.x, pz=a.pos.z, y=a.pos.y+.75; let best=.34;  WK.n=-1;
+  for(let i=0;i<B.length;i++){ const b=B[i]; if(b.y0>y||b.y1<y||px+R<b.x0||px-R>b.x1||pz+R<b.z0||pz-R>b.z1) continue;
+    const ix=px>b.x0-r*.5&&px<b.x1+r*.5, iz=pz>b.z0-r*.5&&pz<b.z1+r*.5;
+    const t=(d,f,nx,nz)=>{ if(d>-.05&&d<best&&i*4+f!==a.wkL){ best=d; WK.n=i*4+f; WK.x=nx; WK.z=nz; } };
+    if(iz){ t(px-r-b.x1,0,1,0); t(b.x0-px-r,1,-1,0); } if(ix){ t(pz-r-b.z1,2,0,1); t(b.z0-pz-r,3,0,-1); } }
+  return WK.n<0?null:WK; }
+function wallKick(a,q){ const al=a.vel.x*-q.z+a.vel.z*q.x, k=clamp(al,-8.5,8.5);   /* 벽을 따라 가던 빠르기는 살리고, 벽 바깥으로 튕김 */
+  a.vel.x=q.x*8.2-q.z*k; a.vel.z=q.z*8.2+q.x*k; a.vel.y=7.6; a.wkN=(a.wkN||0)+1; a.wkL=q.n; a.wkT=1.1;
+  const v=a===P?1:volAt(a.pos); if(v>.04){ tone(190,.11,"triangle",.24*v,420); noise(.08,.26*v,900); }
+  _bt.set(a.pos.x-q.x*a.r,a.pos.y+.35,a.pos.z-q.z*a.r); burst(_bt,0xffffff,7,3.4,.13,.35,3); if(G.set.gfx>0) burst(_bt,0xcfd8dc,3,1.6,.34,.5,-.6,null,1); }
 function padCheck(a){ if(!a.ground||a.pos.y>.2) return false; for(const p of W.pads){ const dx=a.pos.x-p.x, dz=a.pos.z-p.z; if(dx*dx+dz*dz<1.15){ a.vel.y=p.p; a.ground=false; a.jumps=1; if(a===P||volAt(a.pos)>.4) SFX.pad(); return true; } } return false; }
 
 /* 온라인 상대: 받은 위치로 부드럽게 따라감 */

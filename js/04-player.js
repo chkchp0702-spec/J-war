@@ -100,10 +100,13 @@ function updatePlayer(dt){ if(!P) return; if(P.inv>0) P.inv-=dt; if(P.slowT>0) P
     if(I.slideQ){ I.slideQ=false; if(P.ground&&P.slideT<=0&&P.slideCd<=0&&hs>2.5){ P.slideT=.75; P.sdx=P.vel.x/hs; P.sdz=P.vel.z/hs; SFX.dash(); bump("slide",1); } }
     if(P.slideT>0){ P.slideT-=dt; const v=sp*(.95+.8*Math.max(0,P.slideT)/.75); P.vel.x=P.sdx*v; P.vel.z=P.sdz*v; if(P.slideT<=0) P.slideCd=.45; if(Math.random()<.5) burst(P.pos,0xffffff,1,2,.1,.3,1); }
     else { const k=1-Math.exp(-(P.ground?17:(hs>sp*1.05?.8:3.6))*dt); P.vel.x+=(wx-P.vel.x)*k; P.vel.z+=(wz-P.vel.z)*k; }
-    if(I.jumpQ){ I.jumpQ=false; if(P.ground){ P.vel.y=8.6; P.air=0; if(P.slideT>0){ P.slideT=0; P.slideCd=.3; const b=Math.max(1,Math.min(1.2,13.5/Math.max(hs,1))); P.vel.x*=b; P.vel.z*=b; } SFX.jump(); } else if(P.air<1||P.pwJ>0){ P.air=1; P.vel.y=P.pwJ>0?Math.max(P.vel.y,0)*.4+7.5:8.3; SFX.jump2(); if(P.pwJ>0) noise(.2,.14,1200,"bandpass"); burst(P.pos,0xffffff,6,3,.12,.35,2); } }
+    const wq=P.ground||P.pwJ>0||frozen?null:wallNear(P), into=wq?-(wx*wq.x+wz*wq.z)/sp:0, wk=wq&&(P.air>0||(Math.hypot(wx,wz)>sp*.35&&into<.45));   /* v38 벽 차기: 벽 쪽으로 밀고 있으면 2단 점프(상자 오르기)가 먼저 */
+    if(!!wk!==!!I.wkOn){ I.wkOn=!!wk; $("btnJump").classList.toggle("wk",I.wkOn); } if(P.wkT>0) P.wkT-=dt;
+    if(I.jumpQ&&wk){ I.jumpQ=false; P.dashT=0; wallKick(P,wq); P.roll+=(wq.x*c-wq.z*s)*-.11; }
+    else if(I.jumpQ){ I.jumpQ=false; if(P.ground){ P.vel.y=8.6; P.air=0; if(P.slideT>0){ P.slideT=0; P.slideCd=.3; const b=Math.max(1,Math.min(1.2,13.5/Math.max(hs,1))); P.vel.x*=b; P.vel.z*=b; } SFX.jump(); } else if(P.air<1||P.pwJ>0){ P.air=1; P.vel.y=P.pwJ>0?Math.max(P.vel.y,0)*.4+7.5:8.3; SFX.jump2(); if(P.pwJ>0) noise(.2,.14,1200,"bandpass"); burst(P.pos,0xffffff,6,3,.12,.35,2); } }
     if(I.dashQ){ I.dashQ=false; if(P.dashLeft<=0){ let dx=wx, dz=wz; const dl=Math.hypot(dx,dz); if(dl<.5){ dx=-s; dz=-c; } else { dx/=dl; dz/=dl; } P.dvx=dx*21; P.dvz=dz*21; P.dashT=.17; P.dashLeft=P.dashCd; SFX.dash(); bump("dash",1); } }
     if(P.dashT>0){ P.dashT-=dt; P.vel.x=P.dvx; P.vel.z=P.dvz; if(P.vel.y<0) P.vel.y*=.5; }
-    if(P.pwJ>0&&!P.ground) P.vel.y+=W.grav*.45*dt; const vy0=P.vel.y, g0=P.ground; moveActor(P,dt); if(P.ground){ P.air=0; if(!g0&&vy0<-7) P.dip=Math.min(.25,-vy0*.013); } padCheck(P);
+    if(P.pwJ>0&&!P.ground) P.vel.y+=W.grav*.45*dt; const vy0=P.vel.y, g0=P.ground; moveActor(P,dt); if(P.ground){ P.air=0; P.wkN=0; P.wkL=-1; P.wkT=0; if(!g0&&vy0<-7) P.dip=Math.min(.25,-vy0*.013); } padCheck(P);
     P.regenT-=dt; if(P.regenT<=0&&P.hp<P.maxhp) P.hp=Math.min(P.maxhp,P.hp+5*P.regenMul*dt);
     P.cool-=dt; if(P.swT>0) P.swT-=dt; if(P.relT>0){ P.relT-=dt; if(P.relT<=0){ P.ammo[P.wi]=magOf(P.wi); SFX.reloaded(); } }
     aimAssist(dt); aimCheck(); I.onT=I.onTarget?(I.onT||0)+dt:0;
@@ -116,7 +119,7 @@ function updatePlayer(dt){ if(!P) return; if(P.inv>0) P.inv-=dt; if(P.slowT>0) P
     else { P.chg=0; if((I.fire||auto)&&canF) playerFire(); }
     P.bob+=dt*Math.hypot(P.vel.x,P.vel.z)*(P.ground?1.7:0);
     if(P.ground&&P.slideT<=0){ P.stepT-=dt*Math.hypot(P.vel.x,P.vel.z); if(P.stepT<=0){ P.stepT=2.7; SFX.step(); } }
-  } else { P.vel.set(0,0,0); I.zoom=false; }
+  } else { P.vel.set(0,0,0); I.zoom=false; P.wkT=0; if(I.wkOn){ I.wkOn=false; $("btnJump").classList.remove("wk"); } }
   if(P.rec>0) P.rec=Math.max(0,P.rec-dt*.35);
   const tf=zoomFov()+(P.dashT>0&&!I.zoom?10:0); if(Math.abs(camera.fov-tf)>.1){ camera.fov+=(tf-camera.fov)*(1-Math.exp(-16*dt)); camera.updateProjectionMatrix(); }
   P.dip*=Math.exp(-9*dt); { const st=P.vel.x*Math.cos(P.yaw)-P.vel.z*Math.sin(P.yaw); P.roll+=(-st*.0055-P.roll)*(1-Math.exp(-8*dt)); }
