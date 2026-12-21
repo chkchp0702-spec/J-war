@@ -27,7 +27,7 @@ function makeAvatar(o){ const g=new THREE.Group(), rb=!!o.robot, C=new THREE.Col
   const jt=(p,y)=>{ const j=new THREE.Group(); j.position.y=y; p.add(j); return j; };
   const legL=piv(-.16,.62,0), legR=piv(.16,.62,0), kn=[legL,legR].map(p=>{ const j=jt(p,-.26); if(ol){ mk(.26,.28,.28,dark,0,-.13,0,p); mk(.25,.26,.27,dark,0,-.12,0,j); mk(.28,.13,.38,lite,0,-.295,-.04,j); } else { mk(.26,.5,.28,dark,0,-.25,0,p); mk(.28,.13,.38,lite,0,-.555,-.04,p); } return j; });
   const armL=piv(-.42,1.2,0), armR=piv(.42,1.2,0), el=[armL,armR].map(p=>{ const j=jt(p,-.2); if(ol){ mk(.2,.25,.2,body,0,-.085,0,p); mk(.19,.22,.19,body,0,-.105,0,j); mk(.18,.14,.18,skin,0,-.28,0,j,1); } else { mk(.2,.44,.2,body,0,-.19,0,p); mk(.18,.14,.18,skin,0,-.48,0,p,1); } return j; });
-  let gun=null; if(!o.melee){ const w=WEAPONS[o.wkey||"rifle"]; gun=new THREE.Group(); armR.add(gun); mk(.12,w.len*1.15,.17,matB(w.col),0,-.56-w.len*.4,-.03,gun); mk(.08,.12,.22,dark,0,-.5,.1,gun,1); mk(.06,w.len*.3,.06,dark,0,-.56-w.len*1.05,-.03,gun,1); }
+  let gun=null; if(!o.melee){ gun=new THREE.Group(); armR.add(gun); avGun(gun,o.wkey||"rifle",dark,ol); }
   const sh=new THREE.Mesh(new THREE.CircleGeometry(.5,14),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28,depthWrite:false})); sh.rotation.x=-Math.PI/2; sh.position.y=.025; g.add(sh);
   const label=makeLabel(o.name||"",o.lcol||"#fff"); label.position.y=2.28; g.add(label);
   const bar=new THREE.Sprite(new THREE.SpriteMaterial({color:0x111111,depthWrite:false})); bar.scale.set(1.04,.13,1); bar.position.y=2.02; g.add(bar);
@@ -54,6 +54,19 @@ function fireMark(a,v){ const n=a===P?0:(a.streak||0); if(n<3){ if(v.fire) v.fir
 function pingMark(a,v){ if(!(M.hunt&&M.type==="duel"&&M.phase==="play")||a===P){ if(v.ping) v.ping.visible=false; return; }
   if(!v.ping){ v.ping=makeLabel("▼",P&&a.team===P.team?"#69f0ae":"#ff5252"); const m=v.ping.material; m.depthTest=false; m.fog=false; m.sizeAttenuation=false; v.ping.renderOrder=9; v.g.add(v.ping); }
   const k=1+.18*Math.sin(M.t*9); v.ping.position.y=2.9+.1*Math.sin(M.t*4.5); v.ping.scale.set(.64*k,.16*k,1); v.ping.visible=true; }
+/* v39: 상대·친구 손에 든 총 — 총 종류마다 다른 모양(앞쪽 = 팔의 -y, 아래 = +z). 「가볍게」는 큰 덩어리만, 「선명하게」는 조준경·총열 같은 작은 부품까지 */
+function avGun(gun,k,dark,ol){ while(gun.children.length) gun.remove(gun.children[0]); gun.userData.k=k; const w=WEAPONS[k]||WEAPONS.rifle, C=matB(w.col), L=matB(0xcfd8dc), Y=matB(0xffd740);
+  const b=(len,wd,ht,m,al,up,x,det,out)=>{ if(det&&!ol) return; const me=new THREE.Mesh(UNIT,m); me.scale.set(wd,len,ht); me.position.set(x||0,-.5-al,-.03-up); me.castShadow=!!out; gun.add(me);
+    if(ol&&out){ const q=new THREE.Mesh(UNIT,OUTM); q.scale.set(1+.05/wd,1+.05/len,1+.05/ht); q.userData.ol=1; me.add(q); } return me; };
+  b(.12,.08,.22,dark,0,-.13);                                                                     /* 손잡이(모든 총) */
+  if(k==="pistol"){ b(.3,.1,.13,C,.1,.02,0,0,1); b(.05,.04,.04,dark,.27,.02,0,1); }
+  else if(k==="shotgun"){ b(.46,.13,.16,C,.18,.02,0,0,1); b(.34,.07,.07,dark,.5,.05); b(.16,.12,.11,L,.42,-.06,0,1); b(.2,.1,.15,dark,-.13,-.02,0,1); }
+  else if(k==="burst"){ b(.56,.1,.15,C,.22,.01,0,0,1); b(.3,.05,.05,dark,.62,.02); b(.2,.07,.08,dark,.22,.13,0,1); b(.06,.09,.09,matB(0x80deea),.11,.13,0,1); b(.07,.08,.17,dark,.25,-.13,0,1); }
+  else if(k==="launcher"){ b(.62,.21,.21,C,.26,.04,0,0,1); b(.06,.25,.25,dark,.6,.04); b(.06,.25,.25,dark,-.02,.04,0,1); b(.12,.05,.1,Y,.2,.18,0,1); }
+  else if(k==="sniper"){ b(.62,.09,.13,C,.24,0,0,0,1); b(.42,.04,.04,dark,.74,.02); b(.32,.08,.08,dark,.22,.14); b(.04,.1,.1,matB(0x4fc3f7),.06,.14,0,1); b(.22,.09,.15,dark,-.15,-.01,0,1); b(.06,.08,.18,dark,.42,-.1,0,1); }
+  else if(k==="minigun"){ b(.3,.2,.2,C,.12,.03,0,0,1); [[-.05,0],[.05,0],[0,.07],[0,-.07]].forEach((q,i)=>b(.46,.045,.045,dark,.5,.03+q[1],q[0],i>1)); b(.05,.19,.19,Y,.68,.03,0,1); b(.16,.16,.15,L,.1,-.16,0,1); }
+  else if(k==="rainbow"){ b(.5,.11,.16,C,.2,.02,0,0,1); b(.26,.06,.06,matB(0xffffff),.56,.02); b(.3,.03,.18,matB(0x00e5ff),.2,.08,.07,1); b(.3,.03,.18,matB(0xffea00),.2,.08,-.07,1); b(.1,.13,.13,matB(0xe040fb),.02,.02,0,1); }
+  else { b(.46,.11,.16,C,.18,.02,0,0,1); b(.28,.05,.05,dark,.52,.02); b(.08,.08,.17,dark,.2,-.13); b(.18,.09,.13,dark,-.12,-.01,0,1); b(.1,.05,.06,dark,.12,.11,0,1); } }   /* 돌격소총 */
 function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)&&!WOW.rep){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false; if(v.fire) v.fire.visible=false; if(v.ping) v.ping.visible=false;
       if(a.fl){ const f=a.fl; f.y-=20*dt; v.g.position.x+=f.x*dt; v.g.position.z+=f.z*dt; v.g.position.y=Math.max(a.pos.y,v.g.position.y+f.y*dt); v.g.rotation.x-=dt*11; v.g.rotation.z+=dt*6*f.s; v.g.scale.setScalar(a.scale*clamp(a.deadT/.3,.25,1));   /* v20: 뒤로 붕 날아가다 별가루로 펑 */
         if(a.deadT<=0){ _fp.copy(v.g.position); _fp.y+=.8; WOW.poof(_fp,a.col||0xffffff); a.fl=null; v.g.visible=false; } }
@@ -61,6 +74,7 @@ function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a
   v.g.visible=!(a.inv>0&&Math.floor(a.inv*10)%2===0); v.label.visible=true; fireMark(a,v); pingMark(a,v); v.g.rotation.x=0; v.g.scale.x=v.g.scale.z=a.scale; v.g.scale.y=a.scale*(a.hsc||1);
   v.g.position.copy(a.pos); v.g.rotation.y=a.yaw; const sp=Math.hypot(a.vel.x,a.vel.z); a.walk+=dt*sp*2.3; const run=Math.min(1,sp/4), sw=Math.sin(a.walk)*run*.8;
   if(a.kick>0) a.kick=Math.max(0,a.kick-dt*7);
+  if(v.gun&&v.gun.userData.k!==a.wkey&&WEAPONS[a.wkey]&&a.wkey!=="knife") avGun(v.gun,a.wkey,v.mats[2],G.set.gfx>0);   /* 총 룰렛·총 바꾸기에서 총이 바뀌면 모양도 */
   if(!a.dance&&v.dz){ v.dz=0; v.armR.rotation.z=0; v.armL.rotation.y=v.armR.rotation.y=0; v.legL.rotation.z=v.legR.rotation.z=0; v.headG.rotation.y=v.headG.rotation.z=0; v.g.rotation.z=0; if(v.gun) v.gun.visible=true; }
   /* 자세: 달릴 때 몸 기울기·들썩임 / 공중에서 다리 벌리기 / 착지 때 움찔 / 쏠 때 반동 / 서 있을 때 숨쉬기 (춤출 때는 pz=0 으로 끔) */
   const pz=a.dance?0:1, sy=Math.sin(a.yaw), cy=Math.cos(a.yaw), q=Math.min(1,dt*10), vy=v.py===undefined||dt<=0?0:(a.pos.y-v.py)/dt; v.py=a.pos.y;
