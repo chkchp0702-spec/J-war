@@ -113,12 +113,20 @@ function initGL(){
 function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=vmCam.aspect=w/h; camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); }
 
 /* ---------- 맵 ---------- */
-const W = {key:"",boxes:[],pads:[],S:24,grav:24,grid:null,gn:0,spin:[]};
+const W = {key:"",boxes:[],pads:[],S:24,grav:24,grid:null,gn:0,spin:[],mov:[]};
 function addBox(x,y,z,w,h,d,col){ W.boxes.push({x0:x-w/2,x1:x+w/2,y0:y,y1:y+h,z0:z-d/2,z1:z+d/2});
   const geo=new THREE.BoxGeometry(w,h,d), uv=geo.attributes.uv, R=v=>Math.max(1,Math.round(v/2)), fu=[R(d),R(d),R(w),R(w),R(w),R(w)], fv=[R(h),R(h),R(d),R(d),R(h),R(h)];
   for(let i=0;i<24;i++){ const f=i>>2; uv.setXY(i,uv.getX(i)*fu[f],uv.getY(i)*fv[f]); }
   const me=new THREE.Mesh(geo,mat(col,1,MAPS[W.key].dark?(MAPS[W.key].glow||.16):0)); me.position.set(x,y+h/2,z); me.castShadow=me.receiveShadow=true; me.userData.own=2; worldG.add(me);
-  if(G.set.gfx>0) me.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),EDGEM)); }
+  if(G.set.gfx>0) me.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),EDGEM)); return me; }
+/* 오르내리는 기둥(v40): 바닥부터 솟은 상자 — 윗면 높이 lo~hi 를 시계(Date.now)로 계산해서 온라인에서도 모두 같음.
+   그림은 hi 높이 그대로 두고 바닥 밑으로 내려가게(무늬가 안 늘어남). 아래로 들어갈 틈이 없어서 끼이지 않음 */
+function addMov(x,z,w,d,lo,hi,per,ph,col){ const me=addBox(x,0,z,w,hi,d,col), b=W.boxes[W.boxes.length-1];
+  const rim=new THREE.Mesh(UNIT,matB(0xffd600)); rim.scale.set(w+.06,.14,d+.06); rim.position.set(x,0,z);
+  const k=new THREE.Mesh(UNIT,matB(0x263238)); k.scale.set(w+.07,.1,d+.07); k.position.set(x,0,z); worldG.add(rim,k);
+  W.mov.push({b,me,rim,k,lo,hi,per,ph,dy:0}); }
+function movTop(m){ const p=((Date.now()/1000/m.per+m.ph)%1+1)%1; return m.lo+(m.hi-m.lo)*clamp(Math.sin(p*Math.PI*2)*.8+.5,0,1); }
+function updateMov(){ for(const m of W.mov){ const y=movTop(m); m.dy=y-m.b.y1; m.b.y1=y; m.me.position.y=y-m.hi/2; m.rim.position.y=y-.07; m.k.position.y=y-.24; } }
 /* 빛기둥(v20): 점프대 · 강화 아이템 위에 서는 은은한 빛 */
 let PILG; const PILM = {};
 function pillarGeo(){ return PILG||(PILG=new THREE.CylinderGeometry(.8,.8,3.3,16,1,true)); }
@@ -130,14 +138,14 @@ function addPad(x,z,p){ const g=new THREE.Group(); g.position.set(x,0,z);
   g.add(a,b,r); if(G.set.gfx>0){ const pl=new THREE.Mesh(pillarGeo(),pillarMat(0xffea00)); pl.position.y=1.75; g.add(pl); } worldG.add(g); W.pads.push({x,z,p,ring:r}); }
 function buildMap(key){ const m=MAPS[key]; W.key=key;
   while(worldG.children.length){ const c=worldG.children.pop(); if(c.userData.own===1){ c.geometry.dispose(); if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===3){ if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===2){ c.geometry.dispose(); c.children.forEach(k=>k.geometry&&k.geometry.dispose()); } }
-  W.boxes=[]; W.pads=[]; W.spin=[]; W.S=m.S; W.grav=m.grav;
+  W.boxes=[]; W.pads=[]; W.spin=[]; W.mov=[]; W.S=m.S; W.grav=m.grav;
   const top=new THREE.Color(m.dark?0x02030c:m.sky).multiplyScalar(m.dark?1:.6), hor=new THREE.Color(m.dark?0x3a1f7a:0xffffff).lerp(new THREE.Color(m.sky),m.dark?0:.4);
   scene.background=hor.clone(); scene.fog=new THREE.Fog(hor.getHex(),m.fog[1],m.fog[2]); hemi.intensity=.68*m.light; sun.intensity=.9*m.light;
   { const sg=new THREE.SphereGeometry(260,20,12), sc=[], cc=new THREE.Color(), pp=sg.attributes.position; for(let i=0;i<pp.count;i++){ const t=clamp(pp.getY(i)/260*1.5,0,1); cc.copy(hor).lerp(top,Math.pow(t,.7)); sc.push(cc.r,cc.g,cc.b); }
     sg.setAttribute("color",new THREE.Float32BufferAttribute(sc,3)); const dome=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})); dome.userData.own=1; dome.renderOrder=-1; worldG.add(dome); }
   const S=m.S, ft=makeFloorTex(m.floor[0],m.floor[1],S,m.dark);
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(2*S+2,2*S+2),new THREE.MeshLambertMaterial({map:ft})); fl.rotation.x=-Math.PI/2; fl.userData.own=1; fl.receiveShadow=true; worldG.add(fl);
-  m.build((x,y,z,w,h,d,c,mir)=>{ addBox(x,y,z,w,h,d,c); if(mir) addBox(-x,y,-z,w,h,d,c); }, (x,z,p,mir)=>{ addPad(x,z,p); if(mir) addPad(-x,-z,p); });
+  m.build((x,y,z,w,h,d,c,mir)=>{ addBox(x,y,z,w,h,d,c); if(mir) addBox(-x,y,-z,w,h,d,c); }, (x,z,p,mir)=>{ addPad(x,z,p); if(mir) addPad(-x,-z,p); }, (x,z,w,d,lo,hi,per,ph,c,mir)=>{ addMov(x,z,w,d,lo,hi,per,ph,c); if(mir) addMov(-x,-z,w,d,lo,hi,per,ph+.5,c); });
   buildProps(m);
   addBox(0,0,S+.5,2*S+2,7,1,m.wall); addBox(0,0,-S-.5,2*S+2,7,1,m.wall); addBox(S+.5,0,0,1,7,2*S,m.wall); addBox(-S-.5,0,0,1,7,2*S,m.wall);
   { const ac=matB(m.dark?0x00e5ff:0xffffff), ac2=matB(m.dark?0xff4081:0xffc107); [[0,S-.04,2*S,.06],[0,-S+.04,2*S,.06],[S-.04,0,.06,2*S],[-S+.04,0,.06,2*S]].forEach(p=>{ const a=new THREE.Mesh(UNIT,ac); a.scale.set(p[2],.22,p[3]); a.position.set(p[0],3.2,p[1]); const b=new THREE.Mesh(UNIT,ac2); b.scale.set(p[2],.5,p[3]); b.position.set(p[0],.25,p[1]); worldG.add(a,b); }); }
@@ -240,7 +248,10 @@ function moveAxis(a,ax,d){ if(!d) return; a.pos[ax]+=d; const B=W.boxes;
   for(let i=0;i<B.length;i++){ const b=B[i]; if(!hitsBox(a,b)) continue;
     if(b.y1-a.pos.y<=STEP && a.vel.y<=.5){ const oy=a.pos.y; a.pos.y=b.y1; let blocked=false; for(let j=0;j<B.length;j++) if(j!==i&&hitsBox(a,B[j])){ blocked=true; break; } if(!blocked) continue; a.pos.y=oy; }
     if(ax==="x") a.pos.x=d>0?b.x0-a.r-.001:b.x1+a.r+.001; else a.pos.z=d>0?b.z0-a.r-.001:b.z1+a.r+.001; a.wall=true; } }
-function moveActor(a,dt){ a.wall=false; a.vel.y-=W.grav*dt; if(a.vel.y<-45) a.vel.y=-45;
+function moveActor(a,dt){ a.wall=false;
+  for(const m of W.mov){ const b=m.b; if(a.pos.x+a.r<=b.x0||a.pos.x-a.r>=b.x1||a.pos.z+a.r<=b.z0||a.pos.z-a.r>=b.z1) continue; /* 기둥 위면 같이 오르내림(속에 들어가 있으면 위로 올려 줌) */
+    if(a.pos.y<b.y1||(a.vel.y<=.5&&a.pos.y<b.y1+.2)){ a.pos.y=b.y1; if(a.vel.y<0) a.vel.y=0; } }
+  a.vel.y-=W.grav*dt; if(a.vel.y<-45) a.vel.y=-45;
   moveAxis(a,"x",a.vel.x*dt); moveAxis(a,"z",a.vel.z*dt);
   const oy=a.pos.y; let ny=oy+a.vel.y*dt; a.ground=false; if(ny<=0){ ny=0; if(a.vel.y<0) a.vel.y=0; a.ground=true; }
   const B=W.boxes; for(let i=0;i<B.length;i++){ const b=B[i]; if(a.pos.x+a.r<=b.x0||a.pos.x-a.r>=b.x1||a.pos.z+a.r<=b.z0||a.pos.z-a.r>=b.z1) continue;
@@ -323,6 +334,7 @@ function updateFX(dt,time){
   for(let i=FX.ex.length-1;i>=0;i--){ const e=FX.ex[i]; e.t-=dt; if(e.t<=0){ fxG.remove(e.m); if(!e.keep) e.m.geometry.dispose(); e.m.material.dispose(); FX.ex.splice(i,1); continue; } const k=1-e.t/.35; e.m.scale.setScalar(e.r*(.3+k*.8)); e.m.material.opacity=1-k; }
   for(const k of FX.mk){ if(k.t<=0) continue; k.t-=dt; if(k.t<=0){ k.m.visible=false; continue; } const h=clamp((k.t-4.5)/.5,0,1); k.m.material.color.copy(_cold).lerp(_hot.setHex(k.c),h); k.m.material.opacity=Math.min(.85,k.t/1.2); }
   for(const f of FX.fl){ if(f.t<=0) continue; f.t-=dt; if(f.t<=0){ f.el.style.display="none"; continue; } f.p.y+=dt*1.1; toScreen(f.p,_sc); if(!_sc.ok){ f.el.style.opacity=0; continue; } f.el.style.opacity=Math.min(1,f.t/f.life*2); f.el.style.left=_sc.x+"px"; f.el.style.top=_sc.y+"px"; }
+  updateMov();
   for(const p of W.pads){ p.ring.position.y=.25+((time*1.4)%1)*1.1; p.ring.scale.setScalar(1-((time*1.4)%1)*.5); }
   for(const c of W.spin){ c.position.x+=dt*1.2; if(c.position.x>110) c.position.x=-110; }
   if(ML.intensity>0) ML.intensity=Math.max(0,ML.intensity-dt*16);
