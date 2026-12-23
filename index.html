@@ -34,7 +34,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer}
 #hitm{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0;transform:rotate(45deg) scale(.7);transition:opacity .25s}
 #hitm:before,#hitm:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
 #hitm:before{left:16px;top:0;width:3px;height:34px}#hitm:after{top:16px;left:0;height:3px;width:34px}
-#hitm.s{opacity:1;transition:none;transform:rotate(45deg) scale(1)}#hitm.h:before,#hitm.h:after{background:#ffd740}#hitm.k:before,#hitm.k:after{background:#ff5252}
+#hitm.s{opacity:1;transition:none;transform:rotate(45deg) scale(1)}#hitm.s.h{transform:rotate(45deg) scale(1.22)}#hitm.s.k{transform:rotate(45deg) scale(1.38)}#hitm.h:before,#hitm.h:after{background:#ffd740}#hitm.k:before,#hitm.k:after{background:#ff5252}
 #scope{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 37vh,#000 37.6vh);}
 #scope:before,#scope:after{content:"";position:absolute;background:#000}
 #scope:before{left:50%;top:13vh;bottom:13vh;width:1px}#scope:after{top:50%;left:calc(50% - 37vh);right:calc(50% - 37vh);height:1px}
@@ -45,7 +45,9 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer}
 #vign{position:absolute;inset:0;box-shadow:inset 0 0 120px 40px rgba(255,30,30,.85);opacity:0}
 #frost{position:absolute;inset:0;box-shadow:inset 0 0 100px 30px rgba(120,220,255,.8);opacity:0;transition:opacity .2s}
 #dmgInd{position:absolute;left:50%;top:50%;width:0;height:0}
-#dmgInd b{position:absolute;left:-34px;top:-130px;width:68px;height:18px;border-radius:50% 50% 0 0/100% 100% 0 0;background:linear-gradient(#ff3d3d,transparent);transform-origin:34px 130px;opacity:0}
+#dmgInd b{position:absolute;left:-44px;top:-132px;width:88px;height:22px;border-radius:50% 50% 0 0/100% 100% 0 0;background:linear-gradient(#ff5a4a,rgba(255,40,40,.55) 45%,transparent);border-top:2px solid rgba(255,235,225,.85);box-shadow:0 -5px 12px -3px rgba(255,40,40,.75);transform-origin:44px 132px;opacity:0}
+#dmgInd b:before{content:"";position:absolute;left:50%;top:-13px;margin-left:-8px;border:8px solid transparent;border-top:0;border-bottom:10px solid #ff5a4a;filter:none}
+#dmgInd b.big{background:linear-gradient(#ff1f1f,rgba(255,20,20,.7) 55%,transparent);border-top-color:#fff;box-shadow:0 -6px 16px -2px rgba(255,20,20,.95)}#dmgInd b.big:before{border-bottom-color:#fff}
 #hpBox{position:absolute;left:max(14px,env(safe-area-inset-left));top:12px;width:210px}
 #hpBox{--h1:#8dff7a;--h2:#1fb53a;--hg:rgba(60,255,90,.35)}#hpBox.mid{--h1:#ffe36b;--h2:#ff9800;--hg:rgba(255,190,0,.35)}#hpBox.low{--h1:#ff9a8f;--h2:#e02a26;--hg:rgba(255,50,50,.6)}
 #hpRow{display:flex;align-items:center;gap:7px;position:relative}
@@ -98,6 +100,12 @@ body.touch #ammoBar{margin:4px auto 3px}
 #streak.s{opacity:1}
 #floats{position:absolute;inset:0;overflow:hidden}
 #floats span{position:absolute;font-weight:900;font-size:18px;text-shadow:0 2px 2px #000,0 0 4px #000;transform:translate(-50%,-50%);white-space:nowrap;will-change:transform,opacity}
+#floats span.dn,#floats span.dh{font-style:italic;letter-spacing:-1px;text-shadow:-2px 0 #241a3a,2px 0 #241a3a,0 -2px #241a3a,0 2px #241a3a,-1px -1px #241a3a,1px 1px #241a3a,0 4px 3px rgba(0,0,0,.55);animation:dpop .32s ease-out}
+#floats span.big{animation:dpop .38s ease-out}
+#floats span.dh{text-shadow:-2px 0 #a33f00,2px 0 #a33f00,0 -2px #a33f00,0 2px #a33f00,-1px -1px #a33f00,1px 1px #a33f00,0 0 12px rgba(255,170,0,.9),0 4px 3px rgba(0,0,0,.5);animation:dpopH .45s cubic-bezier(.2,1.6,.4,1)}
+#floats span.dh:before{content:"◎ ";font-size:.6em;vertical-align:.25em;font-style:normal}
+@keyframes dpop{0%{transform:translate(-50%,-50%) scale(1.8)}45%{transform:translate(-50%,-50%) scale(.88)}100%{transform:translate(-50%,-50%) scale(1)}}
+@keyframes dpopH{0%{transform:translate(-50%,-50%) scale(2.3) rotate(-8deg)}50%{transform:translate(-50%,-50%) scale(.92) rotate(3deg)}100%{transform:translate(-50%,-50%) scale(1) rotate(0)}}
 #netPill{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-size:11px;background:rgba(0,0,0,.5);padding:2px 8px;border-radius:8px}
 body.touch #netPill{bottom:auto;top:44px}
 #btnPause{position:absolute;left:max(14px,env(safe-area-inset-left));top:50px;width:40px;height:36px;border-radius:10px;--bc:rgba(0,0,0,.5);font-size:18px;font-weight:900}
@@ -337,13 +345,13 @@ body.cine #bars:before,body.cine #bars:after{height:10vh}
 <div id="rot"><b>📱↪️</b>휴대폰을 가로로 돌려 주세요</div>
 
 <script src="three.min.js"></script>
-<script src="js/01-data.js?v=40"></script>
-<script src="js/02-core.js?v=40"></script>
-<script src="js/03-actors.js?v=40"></script>
-<script src="js/04-player.js?v=40"></script>
-<script src="js/05-modes.js?v=40"></script>
-<script src="js/06-net.js?v=40"></script>
-<script src="js/06b-wow.js?v=40"></script>
-<script src="js/07-ui.js?v=40"></script>
+<script src="js/01-data.js?v=41"></script>
+<script src="js/02-core.js?v=41"></script>
+<script src="js/03-actors.js?v=41"></script>
+<script src="js/04-player.js?v=41"></script>
+<script src="js/05-modes.js?v=41"></script>
+<script src="js/06-net.js?v=41"></script>
+<script src="js/06b-wow.js?v=41"></script>
+<script src="js/07-ui.js?v=41"></script>
 </body>
 </html>

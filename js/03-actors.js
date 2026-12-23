@@ -147,7 +147,7 @@ function dancePose(a,v,dt){ const d=a.dance, g=d.g, T=DGRADE[g].sec; d.t+=dt; if
 /* ---------- 피해 ---------- */
 const _fp = V3();
 function hitFeedback(t,amt,info){ if(P&&!(P.supT>0)) P.sup=Math.min(100,P.sup+amt*.3); t.fAcc+=amt; t.hurtT=.12; if(info.head) t.fHead=1;
-  if(performance.now()-t.fT>110){ t.fT=performance.now(); _fp.set(t.pos.x,t.pos.y+1.9*t.scale,t.pos.z); floatText(_fp,String(Math.round(t.fAcc)),t.fHead?"#ffd740":"#fff",t.fHead?22:17,.7); t.fAcc=0;
+  if(performance.now()-t.fT>110){ t.fT=performance.now(); _fp.set(t.pos.x,t.pos.y+1.9*t.scale,t.pos.z); { const n=Math.round(t.fAcc), hd=t.fHead; floatText(_fp,String(n),hd?"#ffd740":n>=40?"#ffe0b2":"#fff",hd?25:n>=40?21:17,hd?.85:.7,hd?"dh":n>=40?"dn big":"dn"); } t.fAcc=0;
     if(t.fHead) SFX.head(); else SFX.hit(); UI.hitmark(t.fHead?"h":""); t.fHead=0; } }
 function damage(t,amt,by,info){ info=info||{}; if(!t.alive) return;
   if(t.remote){ if(by===P&&!(t.inv>0)&&M.phase==="play"){ NET.send({t:"hit",to:t.id,d:Math.round(amt*10)/10,h:info.head?1:0,w:info.w||"",s:info.slow||0}); hitFeedback(t,amt,info); } return; }

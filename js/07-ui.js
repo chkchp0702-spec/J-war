@@ -1,7 +1,7 @@
 "use strict";
 /* ===== J war — 화면(UI) · 메뉴 · 메인 루프 ===== */
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
+const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,indS:[{x:0,z:0},{x:0,z:0},{x:0,z:0}],
   showGame(){ $("menu").classList.add("hide"); $("panel").classList.add("hide"); $("hud").classList.remove("hide"); $("emo").classList.add("hide"); UI.emoOn=false; $("feed").innerHTML=""; $("board").classList.toggle("hide",M.type!=="online"&&M.type!=="gun");
     $("banner").classList.remove("s"); $("streak").classList.remove("s"); $("medals").innerHTML=""; UI.scr="game"; UI.weapon(); UI.vg=0; },
   showMenu(){ $("hud").classList.add("hide"); $("panel").classList.add("hide"); $("menu").classList.remove("hide"); UI.scr="home"; UI.home(); },
@@ -9,8 +9,11 @@ const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
   weapon(){ if(!P) return; $("wpnName").textContent=WEAPONS[P.wkey].ic+" "+WEAPONS[P.wkey].n; $("btnZoom").style.visibility=P.knifeOnly?"hidden":"visible"; },
   mp(a,b){ const el=$("mp"); el.classList.toggle("hide",!a&&!b); el.textContent=a&&b?"🔥 매치 포인트 (마지막 판)":a?"🔥 매치 포인트":"⚠️ 상대 매치 포인트"; el.classList.toggle("r",!a&&!!b); $("scL").classList.toggle("mpt",!!a); $("scR").classList.toggle("mpt",!!b); },
   hitmark(k){ const h=$("hitm"); h.className="s "+k; UI.hT=.12; },
-  hurt(by,amt){ UI.vg=Math.min(1,UI.vg+.25+amt/60); SFX.hurt(); FX.shake=Math.max(FX.shake,.2); if(!by||!P) return; const dx=by.pos.x-P.pos.x, dz=by.pos.z-P.pos.z, s=Math.sin(P.yaw), c=Math.cos(P.yaw);
-    const ang=Math.atan2(dx*c-dz*s,-dx*s-dz*c)*180/Math.PI, i=UI.indI=(UI.indI+1)%3, el=$("dmgInd").children[i]; el.style.transform="rotate("+ang+"deg)"; UI.ind[i]=1; },
+  hurt(by,amt){ UI.vg=Math.min(1,UI.vg+.25+amt/60); SFX.hurt(); FX.shake=Math.max(FX.shake,.2); if(!by||!P) return;
+    /* 맞은 쪽 표시: 같은 상대면 같은 칸을 다시 씀 · 몸을 돌려도 쏜 곳을 계속 가리킴 · 세게 맞으면 크고 진하게 */
+    let i=UI.indS.findIndex((q,k)=>q.by===by&&UI.ind[k]>0); if(i<0) i=UI.indI=(UI.indI+1)%3; const q=UI.indS[i], el=$("dmgInd").children[i]; q.by=by; q.x=by.pos.x; q.z=by.pos.z; el.className=amt>=35?"big":""; UI.ind[i]=1; UI.indAng(i); },
+  indAng(i){ const q=UI.indS[i], dx=q.x-P.pos.x, dz=q.z-P.pos.z, s=Math.sin(P.yaw), c=Math.cos(P.yaw), ang=Math.atan2(dx*c-dz*s,-dx*s-dz*c)*180/Math.PI, k=UI.ind[i];
+    $("dmgInd").children[i].style.transform="rotate("+ang.toFixed(1)+"deg) scale("+(1+Math.max(0,k-.82)*2.2).toFixed(3)+")"; },
   feed(a,b,ic,me,ca,cb){ const f=$("feed"), d=document.createElement("div"); if(me) d.className=cb==="y"?"me dn":"me"; d.innerHTML=(a?'<b class="'+(ca||"")+'">'+esc(a)+"</b>":"")+"<i>"+ic+'</i><b class="'+(cb||"")+'">'+esc(b)+"</b>"; f.appendChild(d); while(f.children.length>3) f.removeChild(f.firstChild); setTimeout(()=>d.classList.add("out"),4100); setTimeout(()=>{ if(d.parentNode) d.parentNode.removeChild(d); },4500); },
   mvpTag(n,k,col,me,mine){ const b=$("banner"); b.insertAdjacentHTML("beforeend","<em class='mvp"+(me?" me":"")+"'><i style='background:#"+(col>>>0).toString(16).padStart(6,"0")+"'></i>⭐ 이번 판 MVP · "+esc(n)+(me?" (나)":"")+" · "+k+"아웃 <b class='"+(mine?"l":"r")+"'>"+(mine?"우리 편":"상대")+"</b></em>"); },
   banner(t,sub,sec){ const b=$("banner"); b.innerHTML=esc(t)+(sub?"<small>"+esc(sub)+"</small>":""); b.classList.remove("s"); void b.offsetWidth; b.classList.add("s"); UI.bT=sec||1.5; },
@@ -34,7 +37,7 @@ const UI = {scr:"home",bT:0,sT:0,hT:0,vg:0,ind:[0,0,0],indI:0,
     if(UI.hT>0){ UI.hT-=dt; if(UI.hT<=0) $("hitm").className=""; }
     if(UI.bT>0){ UI.bT-=dt; if(UI.bT<=0) $("banner").classList.remove("s"); } if(UI.sT>0){ UI.sT-=dt; if(UI.sT<=0) $("streak").classList.remove("s"); }
     UI.vg=Math.max(0,UI.vg-dt*1.2); $("vign").style.opacity=Math.max(UI.vg,hp<.3&&P.alive?.35:0); $("frost").style.opacity=P.slowT>0?.8:0;
-    for(let i=0;i<3;i++) if(UI.ind[i]>0){ UI.ind[i]=Math.max(0,UI.ind[i]-dt*1.3); $("dmgInd").children[i].style.opacity=UI.ind[i]; } },
+    for(let i=0;i<3;i++) if(UI.ind[i]>0){ UI.ind[i]=Math.max(0,UI.ind[i]-dt*1.3); $("dmgInd").children[i].style.opacity=Math.min(1,UI.ind[i]*1.4); UI.indAng(i); } },
 
   /* ----- 홈 ----- */
   home(){ ensureDay(); const lv=lvOf(G.xp), t=tierOf(G.rw);
