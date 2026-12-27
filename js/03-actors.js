@@ -14,8 +14,11 @@ function makeAvatar(o){ const g=new THREE.Group(), rb=!!o.robot, C=new THREE.Col
   mk(.62,.6,.34,body,0,.95,0); mk(.64,.1,.36,dark,0,.69,0,null,1); mk(.3,.2,.02,lite,0,1.05,-.176,null,1); mk(.4,.42,.16,dark,0,.98,.25);   /* 몸통 · 허리띠 · 가슴 장식 · 배낭 */
   mk(.25,.1,.25,lite,-.42,1.27,0,null,1); mk(.25,.1,.25,lite,.42,1.27,0,null,1);                                                         /* 어깨 보호대 */
   const headG=piv(0,1.27,0), h=o.hat||0, gold=matB(0xffd600); mk(.46,.46,.46,skin,0,.25,0,headG);
-  if(rb){ mk(.36,.1,.03,matB(o.eye||0xff1744),0,.3,-.236,headG,1); mk(.05,.2,.05,dark,0,.58,0,headG,1); mk(.1,.1,.1,matB(o.eye||0xff1744),0,.7,0,headG,1); mk(.5,.08,.5,dark,0,.46,0,headG,1); mk(.14,.14,.02,matB(o.eye||0xff1744),0,1.0-1.27+.0,-.18,null,1); }
-  else { [-.11,.11].forEach(x=>{ mk(.12,.13,.02,matB(0xffffff),x,.3,-.235,headG,1); mk(.065,.085,.025,matB(0x15171f),x,.29,-.24,headG,1); }); mk(.16,.035,.02,matB(0x7a3b2e),0,.13,-.235,headG,1);
+  let face=null;   /* v43: 얼굴 — 눈 깜빡임·맞으면 찡그림·아웃되면 X 눈 */
+  if(rb){ face={ey:[mk(.36,.1,.03,matB(o.eye||0xff1744),0,.3,-.236,headG,1)],xs:[],rb:1}; mk(.05,.2,.05,dark,0,.58,0,headG,1); mk(.1,.1,.1,matB(o.eye||0xff1744),0,.7,0,headG,1); mk(.5,.08,.5,dark,0,.46,0,headG,1); mk(.14,.14,.02,matB(o.eye||0xff1744),0,1.0-1.27+.0,-.18,null,1); }
+  else { const ey=[], xs=[]; [-.11,.11].forEach(x=>{ const e=new THREE.Group(); e.position.set(x,.3,-.235); headG.add(e); mk(.12,.13,.02,matB(0xffffff),0,0,0,e,1); mk(.065,.085,.025,matB(0x15171f),0,-.01,-.005,e,1); ey.push(e);
+      const X=new THREE.Group(); X.position.set(x,.3,-.24); X.visible=false; headG.add(X); [.785,-.785].forEach(r=>{ mk(.15,.035,.02,matB(0x15171f),0,0,0,X,1).rotation.z=r; }); xs.push(X); });
+    face={ey,xs,mo:mk(.16,.035,.02,matB(0x7a3b2e),0,.13,-.235,headG,1)};
     if(h===0||h>=3&&h<=5){ const hair=mat(o.hair||0x4e342e,0,0); mk(.5,.13,.5,hair,0,.5,0,headG); mk(.5,.2,.1,hair,0,.4,.21,headG,1); } }
   if(h===1){ mk(.5,.14,.5,body,0,.55,0,headG); mk(.5,.05,.25,body,0,.5,-.34,headG); }
   else if(h===2){ mk(.48,.1,.48,gold,0,.53,0,headG); [-.17,0,.17].forEach(x=>mk(.1,.14,.1,gold,x,.63,-.17,headG,1)); [-.17,.17].forEach(x=>mk(.1,.14,.1,gold,x,.63,.17,headG,1)); }
@@ -33,7 +36,7 @@ function makeAvatar(o){ const g=new THREE.Group(), rb=!!o.robot, C=new THREE.Col
   const bar=new THREE.Sprite(new THREE.SpriteMaterial({color:0x111111,depthWrite:false})); bar.scale.set(1.04,.13,1); bar.position.y=2.02; g.add(bar);
   const fill=new THREE.Sprite(new THREE.SpriteMaterial({color:o.fcol||0xff5252,depthWrite:false})); fill.scale.set(1,.09,1); fill.position.set(0,2.02,0); fill.renderOrder=2; g.add(fill);
   g.scale.setScalar(o.scale||1); g.rotation.order="YXZ"; g.traverse(m=>{ if(m.isMesh&&m!==sh&&!m.userData.ol) m.castShadow=true; }); sh.visible=!renderer.shadowMap.enabled;
-  return {g,headG,legL,legR,armL,armR,knL:kn[0],knR:kn[1],elL:el[0],elR:el[1],gun,mats:[body,skin,dark,lite],label,bar,fill}; }
+  return {g,headG,legL,legR,armL,armR,knL:kn[0],knR:kn[1],elL:el[0],elR:el[1],gun,face,mats:[body,skin,dark,lite],label,bar,fill}; }
 
 function newActor(o){ const a=Object.assign({id:"a"+(++AID),name:"",team:0,pos:V3(),vel:V3(),yaw:0,pitch:0,scale:1,hp:100,maxhp:100,alive:true,ground:false,wall:false,
     inv:0,slowT:0,hurtT:0,walk:0,kick:0,isBot:false,remote:false,wkey:"rifle",kills:0,deaths:0,streak:0,dmgMul:1,fAcc:0,fT:0,speed:5.7},o);
@@ -67,7 +70,7 @@ function avGun(gun,k,dark,ol){ while(gun.children.length) gun.remove(gun.childre
   else if(k==="minigun"){ b(.3,.2,.2,C,.12,.03,0,0,1); [[-.05,0],[.05,0],[0,.07],[0,-.07]].forEach((q,i)=>b(.46,.045,.045,dark,.5,.03+q[1],q[0],i>1)); b(.05,.19,.19,Y,.68,.03,0,1); b(.16,.16,.15,L,.1,-.16,0,1); }
   else if(k==="rainbow"){ b(.5,.11,.16,C,.2,.02,0,0,1); b(.26,.06,.06,matB(0xffffff),.56,.02); b(.3,.03,.18,matB(0x00e5ff),.2,.08,.07,1); b(.3,.03,.18,matB(0xffea00),.2,.08,-.07,1); b(.1,.13,.13,matB(0xe040fb),.02,.02,0,1); }
   else { b(.46,.11,.16,C,.18,.02,0,0,1); b(.28,.05,.05,dark,.52,.02); b(.08,.08,.17,dark,.2,-.13); b(.18,.09,.13,dark,-.12,-.01,0,1); b(.1,.05,.06,dark,.12,.11,0,1); } }   /* 돌격소총 */
-function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)&&!WOW.rep){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false; if(v.fire) v.fire.visible=false; if(v.ping) v.ping.visible=false;
+function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a.alive)&&!WOW.rep){ v.g.visible=false; return; } if(!a.alive){ a.dance=null; if(a.deadT>0){ a.deadT-=dt; v.g.visible=true; v.label.visible=v.bar.visible=v.fill.visible=false; if(v.fire) v.fire.visible=false; if(v.ping) v.ping.visible=false; faceUp(a,v,dt,1);
       if(a.fl){ const f=a.fl; f.y-=20*dt; v.g.position.x+=f.x*dt; v.g.position.z+=f.z*dt; v.g.position.y=Math.max(a.pos.y,v.g.position.y+f.y*dt); v.g.rotation.x-=dt*11; v.g.rotation.z+=dt*6*f.s; v.g.scale.setScalar(a.scale*clamp(a.deadT/.3,.25,1));   /* v20: 뒤로 붕 날아가다 별가루로 펑 */
         if(a.deadT<=0){ _fp.copy(v.g.position); _fp.y+=.8; WOW.poof(_fp,a.col||0xffffff); a.fl=null; v.g.visible=false; } }
       else { const k=1-a.deadT/.6; v.g.rotation.x=Math.min(1.5,k*2.4); v.g.position.y=a.pos.y-Math.max(0,k-.7)*2.5; } } else v.g.visible=false; return; }
@@ -90,7 +93,15 @@ function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a
   if(a.hurtT>0){ a.hurtT-=dt; const e=a.hurtT>0?.75:0; v.mats.forEach(m=>m.emissive.setScalar(e)); }
   else if(a.slowT>0) v.mats[0].emissive.setRGB(0,.25,.45); else if(v.mats[0].emissive.b>0) v.mats[0].emissive.setScalar(0);
   const show=!!P&&hostile(a,P); v.bar.visible=v.fill.visible=show; if(show) v.fill.scale.x=Math.max(.001,a.hp/a.maxhp);
-  if(a.dance) dancePose(a,v,dt); }
+  faceUp(a,v,dt,0); if(a.dance) dancePose(a,v,dt); }
+/* v43: 얼굴 — 2~5초마다 눈 깜빡, 맞으면 0.45초 동안 눈을 찡그리고 입을 「오」, 춤추면 활짝 웃음, 아웃되면 X 눈(로봇은 눈빛이 가늘어짐). 크기만 바꿔서 그리기 수는 그대로(X 눈은 아웃된 동안만 +4) */
+function faceUp(a,v,dt,dead){ const f=v.face; if(!f) return; const sy=f.rb?.1:1;
+  if(dead){ if(f.dead) return; f.dead=1; f.ey.forEach(e=>{ if(f.rb) e.scale.y=.025; else e.visible=false; }); f.xs.forEach(x=>x.visible=true); if(f.mo) f.mo.scale.set(.1,.07,.02); return; }
+  if(f.dead){ f.dead=0; f.ey.forEach(e=>e.visible=true); f.xs.forEach(x=>x.visible=false); }
+  if(a.hurtT>0) f.ou=.45; else if(f.ou>0) f.ou-=dt;
+  if(f.bk===undefined) f.bk=1+Math.random()*3; f.bk-=dt; if(f.bk<-.13) f.bk=2+Math.random()*3;
+  const k=f.ou>0?.3:f.bk<0?.12:1; f.ey.forEach(e=>{ e.scale.y+=(k*sy-e.scale.y)*Math.min(1,dt*30); });
+  if(f.mo){ if(f.ou>0) f.mo.scale.set(.11,.085,.02); else if(a.dance) f.mo.scale.set(.2,.06,.02); else f.mo.scale.set(.16,.035,.02); } }
 
 /* ---------- 💃 춤 (등급 1 초록: 표현 · 2 파랑: 춤 · 3 빨강: 실감 나는 춤) ---------- */
 const _dp = {}, ease = u => { u=clamp(u,0,1); return u*u*(3-2*u); };
