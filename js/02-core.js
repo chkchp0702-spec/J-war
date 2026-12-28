@@ -113,7 +113,7 @@ function initGL(){
 function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=vmCam.aspect=w/h; camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); }
 
 /* ---------- 맵 ---------- */
-const W = {key:"",boxes:[],pads:[],S:24,grav:24,grid:null,gn:0,spin:[],mov:[]};
+const W = {key:"",boxes:[],pads:[],S:24,grav:24,grid:null,gn:0,spin:[],mov:[],sl:[]};
 function addBox(x,y,z,w,h,d,col){ W.boxes.push({x0:x-w/2,x1:x+w/2,y0:y,y1:y+h,z0:z-d/2,z1:z+d/2});
   const geo=new THREE.BoxGeometry(w,h,d), uv=geo.attributes.uv, R=v=>Math.max(1,Math.round(v/2)), fu=[R(d),R(d),R(w),R(w),R(w),R(w)], fv=[R(h),R(h),R(d),R(d),R(h),R(h)];
   for(let i=0;i<24;i++){ const f=i>>2; uv.setXY(i,uv.getX(i)*fu[f],uv.getY(i)*fv[f]); }
@@ -126,7 +126,16 @@ function addMov(x,z,w,d,lo,hi,per,ph,col){ const me=addBox(x,0,z,w,hi,d,col), b=
   const k=new THREE.Mesh(UNIT,matB(0x263238)); k.scale.set(w+.07,.1,d+.07); k.position.set(x,0,z); worldG.add(rim,k);
   W.mov.push({b,me,rim,k,lo,hi,per,ph,dy:0}); }
 function movTop(m){ const p=((Date.now()/1000/m.per+m.ph)%1+1)%1; return m.lo+(m.hi-m.lo)*clamp(Math.sin(p*Math.PI*2)*.8+.5,0,1); }
-function updateMov(){ for(const m of W.mov){ const y=movTop(m); m.dy=y-m.b.y1; m.b.y1=y; m.me.position.y=y-m.hi/2; m.rim.position.y=y-.07; m.k.position.y=y-.24; } }
+/* 옆으로 오가는 발판(v44): 공중에 뜬 판이 (x,z) 를 가운데로 ±(ax,az) 만큼 오감 — 시계로 계산해서 온라인도 같음. 끝에서 잠깐 멈춤(올라타기 쉽게).
+   처음엔 지나가는 길 전체를 상자로 넣어서 소품이 그 밑에 안 생기게 하고, 첫 updateMov 에서 진짜 크기로 */
+function addSlide(x,z,ax,az,y,w,d,per,ph,col){ const me=addBox(x,y,z,w,.4,d,col), b=W.boxes[W.boxes.length-1];
+  b.x0=x-Math.abs(ax)-w/2; b.x1=x+Math.abs(ax)+w/2; b.z0=z-Math.abs(az)-d/2; b.z1=z+Math.abs(az)+d/2;
+  const rim=new THREE.Mesh(UNIT,matB(0xffd600)); rim.scale.set(w+.08,.14,d+.08); rim.position.set(x,y+.2,z); worldG.add(rim);
+  W.sl.push({b,me,rim,x,z,ax,az,y,w,d,per,ph,cx:x,cz:z}); }
+function slSide(m){ const p=((Date.now()/1000/m.per+m.ph)%1+1)%1; return clamp(Math.sin(p*Math.PI*2)*1.3,-1,1); }
+function updateMov(){ for(const m of W.mov){ const y=movTop(m); m.dy=y-m.b.y1; m.b.y1=y; m.me.position.y=y-m.hi/2; m.rim.position.y=y-.07; m.k.position.y=y-.24; }
+  for(const m of W.sl){ const s=slSide(m), b=m.b; m.cx=m.x+m.ax*s; m.cz=m.z+m.az*s; b.x0=m.cx-m.w/2; b.x1=m.cx+m.w/2; b.z0=m.cz-m.d/2; b.z1=m.cz+m.d/2;
+    m.me.position.x=m.rim.position.x=m.cx; m.me.position.z=m.rim.position.z=m.cz; } }
 /* 빛기둥(v20): 점프대 · 강화 아이템 위에 서는 은은한 빛 */
 let PILG; const PILM = {};
 function pillarGeo(){ return PILG||(PILG=new THREE.CylinderGeometry(.8,.8,3.3,16,1,true)); }
@@ -138,14 +147,14 @@ function addPad(x,z,p){ const g=new THREE.Group(); g.position.set(x,0,z);
   g.add(a,b,r); if(G.set.gfx>0){ const pl=new THREE.Mesh(pillarGeo(),pillarMat(0xffea00)); pl.position.y=1.75; g.add(pl); } worldG.add(g); W.pads.push({x,z,p,ring:r}); }
 function buildMap(key){ const m=MAPS[key]; W.key=key;
   while(worldG.children.length){ const c=worldG.children.pop(); if(c.userData.own===1){ c.geometry.dispose(); if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===3){ if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===2){ c.geometry.dispose(); c.children.forEach(k=>k.geometry&&k.geometry.dispose()); } }
-  W.boxes=[]; W.pads=[]; W.spin=[]; W.mov=[]; W.S=m.S; W.grav=m.grav;
+  W.boxes=[]; W.pads=[]; W.spin=[]; W.mov=[]; W.sl=[]; W.S=m.S; W.grav=m.grav;
   const top=new THREE.Color(m.dark?0x02030c:m.sky).multiplyScalar(m.dark?1:.6), hor=new THREE.Color(m.dark?0x3a1f7a:0xffffff).lerp(new THREE.Color(m.sky),m.dark?0:.4);
   scene.background=hor.clone(); scene.fog=new THREE.Fog(hor.getHex(),m.fog[1],m.fog[2]); hemi.intensity=.68*m.light; sun.intensity=.9*m.light;
   { const sg=new THREE.SphereGeometry(260,20,12), sc=[], cc=new THREE.Color(), pp=sg.attributes.position; for(let i=0;i<pp.count;i++){ const t=clamp(pp.getY(i)/260*1.5,0,1); cc.copy(hor).lerp(top,Math.pow(t,.7)); sc.push(cc.r,cc.g,cc.b); }
     sg.setAttribute("color",new THREE.Float32BufferAttribute(sc,3)); const dome=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})); dome.userData.own=1; dome.renderOrder=-1; worldG.add(dome); }
   const S=m.S, ft=makeFloorTex(m.floor[0],m.floor[1],S,m.dark);
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(2*S+2,2*S+2),new THREE.MeshLambertMaterial({map:ft})); fl.rotation.x=-Math.PI/2; fl.userData.own=1; fl.receiveShadow=true; worldG.add(fl);
-  m.build((x,y,z,w,h,d,c,mir)=>{ addBox(x,y,z,w,h,d,c); if(mir) addBox(-x,y,-z,w,h,d,c); }, (x,z,p,mir)=>{ addPad(x,z,p); if(mir) addPad(-x,-z,p); }, (x,z,w,d,lo,hi,per,ph,c,mir)=>{ addMov(x,z,w,d,lo,hi,per,ph,c); if(mir) addMov(-x,-z,w,d,lo,hi,per,ph+.5,c); });
+  m.build((x,y,z,w,h,d,c,mir)=>{ addBox(x,y,z,w,h,d,c); if(mir) addBox(-x,y,-z,w,h,d,c); }, (x,z,p,mir)=>{ addPad(x,z,p); if(mir) addPad(-x,-z,p); }, (x,z,w,d,lo,hi,per,ph,c,mir)=>{ addMov(x,z,w,d,lo,hi,per,ph,c); if(mir) addMov(-x,-z,w,d,lo,hi,per,ph+.5,c); }, (x,z,ax,az,y,w,d,per,ph,c,mir)=>{ addSlide(x,z,ax,az,y,w,d,per,ph,c); if(mir) addSlide(-x,-z,-ax,-az,y,w,d,per,ph,c); });
   buildProps(m);
   addBox(0,0,S+.5,2*S+2,7,1,m.wall); addBox(0,0,-S-.5,2*S+2,7,1,m.wall); addBox(S+.5,0,0,1,7,2*S,m.wall); addBox(-S-.5,0,0,1,7,2*S,m.wall);
   { const ac=matB(m.dark?0x00e5ff:0xffffff), ac2=matB(m.dark?0xff4081:0xffc107); [[0,S-.04,2*S,.06],[0,-S+.04,2*S,.06],[S-.04,0,.06,2*S],[-S+.04,0,.06,2*S]].forEach(p=>{ const a=new THREE.Mesh(UNIT,ac); a.scale.set(p[2],.22,p[3]); a.position.set(p[0],3.2,p[1]); const b=new THREE.Mesh(UNIT,ac2); b.scale.set(p[2],.5,p[3]); b.position.set(p[0],.25,p[1]); worldG.add(a,b); }); }
@@ -249,6 +258,9 @@ function moveAxis(a,ax,d){ if(!d) return; a.pos[ax]+=d; const B=W.boxes;
     if(b.y1-a.pos.y<=STEP && a.vel.y<=.5){ const oy=a.pos.y; a.pos.y=b.y1; let blocked=false; for(let j=0;j<B.length;j++) if(j!==i&&hitsBox(a,B[j])){ blocked=true; break; } if(!blocked) continue; a.pos.y=oy; }
     if(ax==="x") a.pos.x=d>0?b.x0-a.r-.001:b.x1+a.r+.001; else a.pos.z=d>0?b.z0-a.r-.001:b.z1+a.r+.001; a.wall=true; } }
 function moveActor(a,dt){ a.wall=false;
+  const sl=a.sl; if(sl&&W.sl.indexOf(sl)>=0&&a.vel.y<=.5&&Math.abs(a.pos.y-sl.b.y1)<.06){ a.pos.x=sl.cx+a.slx; a.pos.z=sl.cz+a.slz; }   /* 발판 위면 같이 감 */
+  for(const m of W.sl){ const b=m.b; if(m===sl||!hitsBox(a,b)) continue;   /* 발판에 부딪히면 위로 올리거나 옆으로 밀어 줌 */
+    if(a.pos.y>b.y1-.6){ a.pos.y=b.y1; if(a.vel.y<0) a.vel.y=0; } else if(m.ax) a.pos.x=a.pos.x>m.cx?b.x1+a.r+.01:b.x0-a.r-.01; else a.pos.z=a.pos.z>m.cz?b.z1+a.r+.01:b.z0-a.r-.01; }
   for(const m of W.mov){ const b=m.b; if(a.pos.x+a.r<=b.x0||a.pos.x-a.r>=b.x1||a.pos.z+a.r<=b.z0||a.pos.z-a.r>=b.z1) continue; /* 기둥 위면 같이 오르내림(속에 들어가 있으면 위로 올려 줌) */
     if(a.pos.y<b.y1||(a.vel.y<=.5&&a.pos.y<b.y1+.2)){ a.pos.y=b.y1; if(a.vel.y<0) a.vel.y=0; } }
   a.vel.y-=W.grav*dt; if(a.vel.y<-45) a.vel.y=-45;
@@ -257,7 +269,8 @@ function moveActor(a,dt){ a.wall=false;
   const B=W.boxes; for(let i=0;i<B.length;i++){ const b=B[i]; if(a.pos.x+a.r<=b.x0||a.pos.x-a.r>=b.x1||a.pos.z+a.r<=b.z0||a.pos.z-a.r>=b.z1) continue;
     if(a.vel.y<=0 && oy>=b.y1-.002 && ny<b.y1){ ny=b.y1; a.vel.y=0; a.ground=true; }
     else if(a.vel.y>0 && oy+a.h<=b.y0+.002 && ny+a.h>b.y0){ ny=b.y0-a.h; a.vel.y=0; } }
-  a.pos.y=ny; const L=W.S-a.r; a.pos.x=clamp(a.pos.x,-L,L); a.pos.z=clamp(a.pos.z,-L,L); }
+  a.pos.y=ny; const L=W.S-a.r; a.pos.x=clamp(a.pos.x,-L,L); a.pos.z=clamp(a.pos.z,-L,L);
+  a.sl=null; if(a.ground) for(const m of W.sl){ const b=m.b; if(a.pos.x+a.r>b.x0&&a.pos.x-a.r<b.x1&&a.pos.z+a.r>b.z0&&a.pos.z-a.r<b.z1&&Math.abs(ny-b.y1)<.01){ a.sl=m; a.slx=a.pos.x-m.cx; a.slz=a.pos.z-m.cz; break; } } }
 
 /* ---------- 광선 ---------- */
 function rayBox(o,d,b){ let t0=0,t1=1e9,a,c;
