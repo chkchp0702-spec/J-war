@@ -290,7 +290,7 @@ function rayActor(o,d,a,mag){ const s=a.scale||1, w=.4*s*mag, hc=a.hsc||1; let b
   return best<0?null:{t:best,head}; }
 
 /* ---------- 이펙트 ---------- */
-const FX = {tr:[],lz:[],lf:[],pt:[],fl:[],ex:[],mk:[],mi:0,shake:0};
+const FX = {tr:[],lz:[],lf:[],pt:[],fl:[],ex:[],mk:[],rg:[],mi:0,shake:0};
 const HS = {t:0}; function hitStop(s){ HS.t=Math.max(HS.t,s); }   /* 순간 멈춤(손맛) */
 const _v1 = V3(), _v2 = V3(), _v3 = V3();
 function tracer(from,to,col,w,life){ WOW.recShot(0,from,to,col,w,life); let t=FX.tr.find(x=>x.t<=0);
@@ -332,6 +332,16 @@ function bulletMark(pt,n,col,size){ if(!(G.set.gfx>0)) return; let k=FX.mk[FX.mi
 function wallHit(pt,d,col,big){ const n=hitNormal(pt,d,_v1);
   if(!n||!(G.set.gfx>0)){ burst(pt,col,2,2.5,.07,.25); return; }
   burst(pt,0xfff3c0,big?4:2,4.5,.055,.28,10,n); burst(pt,col,1,2.5,.07,.25,12,n); burst(pt,0x9e9e9e,1,.9,big?.3:.2,.45,-1,n,1); bulletMark(pt,n,col,big?.26:.15); }
+/* v45 발밑 빛 고리: 착지(0)·점프대(1)·벽 차기(2) 때 퍼지는 고리 1개(8개를 돌려 씀) + 먼지·반짝이(선명하게만) */
+const RG_C = [0xeceff1,0xffea00,0x80d8ff];
+function stepFx(x,y,z,kind,nx,nz,pw){ const hi=G.set.gfx>0; let r=FX.rg.find(o=>o.t<=0);
+  if(!r){ if(FX.rg.length>=8) r=FX.rg[0]; else { const m=new THREE.Mesh(RINGG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})); fxG.add(m); r={m,t:0,life:1,s:1}; FX.rg.push(r); } }
+  pw=clamp(pw||1,.6,1.6); r.m.material.color.setHex(RG_C[kind]||RG_C[0]); r.m.position.set(x,y,z);
+  if(kind===2) r.m.rotation.set(0,Math.atan2(nx,nz),0); else r.m.rotation.set(-Math.PI/2,0,0);
+  r.life=r.t=kind===1?.5:.38; r.s=(kind===1?1.6:kind===2?.95:1.15)*pw; r.m.scale.setScalar(.25*r.s); r.m.visible=true;
+  if(!hi) return; _v2.set(x,y+.08,z);
+  if(kind===1){ burst(_v2,0xfff59d,6,5.5,.07,.45,5); burst(_v2,0xffffff,2,3,.06,.3,3); }
+  else if(kind===0){ const dc=W.key==="desert"?0xe0c48a:W.key==="space"?0x9fa8da:0xcfd8dc; for(let i=0;i<5;i++){ const an=i/5*6.283+rnd(0,.9); _v3.set(Math.cos(an),.15,Math.sin(an)); burst(_v2,dc,1,.6,.26*pw,.5,-.3,_v3.multiplyScalar(2.4*pw),1); } } }
 function floatText(pos,txt,col,size,life,cls){ let f=FX.fl.find(x=>x.t<=0);
   if(!f){ if(FX.fl.length>22) f=FX.fl[0]; else { const el=document.createElement("span"); $("floats").appendChild(el); f={el,p:V3(),t:0,life:1}; FX.fl.push(f); } }
   f.el.textContent=txt; f.el.style.color=col||"#fff"; f.el.style.fontSize=(size||18)+"px"; f.p.copy(pos); f.p.x+=rnd(-.25,.25); f.life=f.t=life||.8; f.ox=0; f.vx=cls?rnd(-46,46):0;
@@ -348,13 +358,14 @@ function updateFX(dt,time){
   for(const p of FX.pt){ if(p.t<=0) continue; p.t-=dt; if(p.t<=0){ p.m.visible=false; continue; } p.v.y-=p.g*dt; p.m.position.addScaledVector(p.v,dt); if(p.m.position.y<.03){ p.m.position.y=.03; p.v.y*=-.35; p.v.x*=.6; p.v.z*=.6; } const q=p.t/p.life; if(p.gr){ p.v.multiplyScalar(1-dt*2.2); const s=p.s*Math.min(1,.35+(1-q)*1.6)*Math.min(1,q/.3); p.m.scale.set(s,s,s); } else { const s=p.s*q; p.m.scale.set(s,s,s); } }
   for(let i=FX.ex.length-1;i>=0;i--){ const e=FX.ex[i]; e.t-=dt; if(e.t<=0){ fxG.remove(e.m); if(!e.keep) e.m.geometry.dispose(); e.m.material.dispose(); FX.ex.splice(i,1); continue; } const k=1-e.t/.35; e.m.scale.setScalar(e.r*(.3+k*.8)); e.m.material.opacity=1-k; }
   for(const k of FX.mk){ if(k.t<=0) continue; k.t-=dt; if(k.t<=0){ k.m.visible=false; continue; } const h=clamp((k.t-4.5)/.5,0,1); k.m.material.color.copy(_cold).lerp(_hot.setHex(k.c),h); k.m.material.opacity=Math.min(.85,k.t/1.2); }
+  for(const r of FX.rg){ if(r.t<=0) continue; r.t-=dt; if(r.t<=0){ r.m.visible=false; continue; } const k=1-r.t/r.life, e=1-(1-k)*(1-k); r.m.scale.setScalar(r.s*(.25+.85*e)); r.m.material.opacity=(1-k)*(G.set.gfx>0?.85:.55); }
   for(const f of FX.fl){ if(f.t<=0) continue; f.t-=dt; if(f.t<=0){ f.el.style.display="none"; continue; } f.p.y+=dt*1.1; toScreen(f.p,_sc); if(!_sc.ok){ f.el.style.opacity=0; continue; } f.el.style.opacity=Math.min(1,f.t/f.life*2); if(f.vx){ f.ox+=f.vx*dt; f.vx*=1-dt*3; } f.el.style.left=(_sc.x+(f.ox||0))+"px"; f.el.style.top=_sc.y+"px"; }
   updateMov();
   for(const p of W.pads){ p.ring.position.y=.25+((time*1.4)%1)*1.1; p.ring.scale.setScalar(1-((time*1.4)%1)*.5); }
   for(const c of W.spin){ c.position.x+=dt*1.2; if(c.position.x>110) c.position.x=-110; }
   if(ML.intensity>0) ML.intensity=Math.max(0,ML.intensity-dt*16);
   if(FX.shake>0) FX.shake=Math.max(0,FX.shake-dt*2.5); }
-function clearFX(){ for(const t of FX.tr){ t.t=0; t.m.visible=false; } for(const b of FX.lz){ b.t=0; b.ms.forEach(m=>m.visible=false); } for(const f of FX.lf){ f.t=0; f.m.visible=false; } for(const p of FX.pt){ p.t=0; p.m.visible=false; } for(const f of FX.fl){ f.t=0; f.el.style.display="none"; } for(const e of FX.ex){ fxG.remove(e.m); } FX.ex.length=0; for(const k of FX.mk){ k.t=0; k.m.visible=false; } FX.shake=0; WOW.clear(); }
+function clearFX(){ for(const t of FX.tr){ t.t=0; t.m.visible=false; } for(const b of FX.lz){ b.t=0; b.ms.forEach(m=>m.visible=false); } for(const f of FX.lf){ f.t=0; f.m.visible=false; } for(const p of FX.pt){ p.t=0; p.m.visible=false; } for(const f of FX.fl){ f.t=0; f.el.style.display="none"; } for(const e of FX.ex){ fxG.remove(e.m); } FX.ex.length=0; for(const k of FX.mk){ k.t=0; k.m.visible=false; } FX.shake=0; for(const r of FX.rg){ r.t=0; r.m.visible=false; } WOW.clear(); }
 
 let toastT=null;
 function toast(msg,sec){ const t=$("toast"); t.textContent=msg; t.classList.add("s"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("s"),(sec||2.2)*1000); }

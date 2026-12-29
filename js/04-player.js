@@ -106,7 +106,7 @@ function updatePlayer(dt){ if(!P) return; if(P.inv>0) P.inv-=dt; if(P.slowT>0) P
     else if(I.jumpQ){ I.jumpQ=false; if(P.ground){ P.vel.y=8.6; P.air=0; if(P.slideT>0){ P.slideT=0; P.slideCd=.3; const b=Math.max(1,Math.min(1.2,13.5/Math.max(hs,1))); P.vel.x*=b; P.vel.z*=b; } SFX.jump(); } else if(P.air<1||P.pwJ>0){ P.air=1; P.vel.y=P.pwJ>0?Math.max(P.vel.y,0)*.4+7.5:8.3; SFX.jump2(); if(P.pwJ>0) noise(.2,.14,1200,"bandpass"); burst(P.pos,0xffffff,6,3,.12,.35,2); } }
     if(I.dashQ){ I.dashQ=false; if(P.dashLeft<=0){ let dx=wx, dz=wz; const dl=Math.hypot(dx,dz); if(dl<.5){ dx=-s; dz=-c; } else { dx/=dl; dz/=dl; } P.dvx=dx*21; P.dvz=dz*21; P.dashT=.17; P.dashLeft=P.dashCd; SFX.dash(); bump("dash",1); } }
     if(P.dashT>0){ P.dashT-=dt; P.vel.x=P.dvx; P.vel.z=P.dvz; if(P.vel.y<0) P.vel.y*=.5; }
-    if(P.pwJ>0&&!P.ground) P.vel.y+=W.grav*.45*dt; const vy0=P.vel.y, g0=P.ground; moveActor(P,dt); if(P.ground){ P.air=0; P.wkN=0; P.wkL=-1; P.wkT=0; if(!g0&&vy0<-7) P.dip=Math.min(.25,-vy0*.013); } padCheck(P);
+    if(P.pwJ>0&&!P.ground) P.vel.y+=W.grav*.45*dt; const vy0=P.vel.y, g0=P.ground; moveActor(P,dt); if(P.ground){ P.air=0; P.wkN=0; P.wkL=-1; P.wkT=0; if(!g0&&vy0<-7) P.dip=Math.min(.25,-vy0*.013); if(!g0&&vy0<-6.5) stepFx(P.pos.x,P.pos.y+.04,P.pos.z,0,0,0,-vy0/10); } padCheck(P);
     P.regenT-=dt; if(P.regenT<=0&&P.hp<P.maxhp) P.hp=Math.min(P.maxhp,P.hp+5*P.regenMul*dt);
     P.cool-=dt; if(P.swT>0) P.swT-=dt; if(P.relT>0){ P.relT-=dt; if(P.relT<=0){ P.ammo[P.wi]=magOf(P.wi); SFX.reloaded(); } }
     aimAssist(dt); aimCheck(); I.onT=I.onTarget?(I.onT||0)+dt:0;

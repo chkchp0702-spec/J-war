@@ -81,7 +81,7 @@ function updateAvatar(a,dt){ const v=a.av; if(!v) return; if(a===P&&!(a.dance&&a
   if(!a.dance&&v.dz){ v.dz=0; v.armR.rotation.z=0; v.armL.rotation.y=v.armR.rotation.y=0; v.legL.rotation.z=v.legR.rotation.z=0; v.headG.rotation.y=v.headG.rotation.z=0; v.g.rotation.z=0; if(v.gun) v.gun.visible=true; }
   /* 자세: 달릴 때 몸 기울기·들썩임 / 공중에서 다리 벌리기 / 착지 때 움찔 / 쏠 때 반동 / 서 있을 때 숨쉬기 (춤출 때는 pz=0 으로 끔) */
   const pz=a.dance?0:1, sy=Math.sin(a.yaw), cy=Math.cos(a.yaw), q=Math.min(1,dt*10), vy=v.py===undefined||dt<=0?0:(a.pos.y-v.py)/dt; v.py=a.pos.y;
-  const inAir=(a.remote?Math.abs(vy)>1.2:!a.ground)?1:0; if(inAir) v.airT=(v.airT||0)+dt; else { if(v.airT>.28) v.land=1; v.airT=0; }
+  const inAir=(a.remote?Math.abs(vy)>1.2:!a.ground)?1:0; if(inAir) v.airT=(v.airT||0)+dt; else { if(v.airT>.28) v.land=1; if(v.airT>.5&&a!==P&&volAt(a.pos)>.3) stepFx(a.pos.x,a.pos.y+.04,a.pos.z,0); v.airT=0; }
   v.air=(v.air||0)+(inAir*pz-(v.air||0))*Math.min(1,dt*12); v.land=Math.max(0,(v.land||0)-dt*4.5); if(v.bt===undefined) v.bt=Math.random()*6; v.bt+=dt;
   v.lx=(v.lx||0)+(clamp((a.vel.x*sy+a.vel.z*cy)/6,-1,1)*.13-(v.lx||0))*q; v.lz=(v.lz||0)+(clamp((a.vel.z*sy-a.vel.x*cy)/6,-1,1)*.1-(v.lz||0))*q;
   const air=v.air, up=clamp(vy/7,-1,1), ld=Math.sin(v.land*Math.PI)*pz, br=Math.sin(v.bt*2.3)*.016*(1-run)*pz, kb=a.kick*pz, gx=sw*(1-air), bx=(v.lx-kb*.035)*pz, as=Math.sin(a.walk*2)*.045*run*pz;
@@ -345,8 +345,8 @@ function wallNear(a){ if(a.ground||(a.wkN||0)>=WK_N) return null; const B=W.boxe
 function wallKick(a,q){ const al=a.vel.x*-q.z+a.vel.z*q.x, k=clamp(al,-8.5,8.5);   /* 벽을 따라 가던 빠르기는 살리고, 벽 바깥으로 튕김 */
   a.vel.x=q.x*8.2-q.z*k; a.vel.z=q.z*8.2+q.x*k; a.vel.y=7.6; a.wkN=(a.wkN||0)+1; a.wkL=q.n; a.wkT=1.1;
   const v=a===P?1:volAt(a.pos); if(v>.04){ tone(190,.11,"triangle",.24*v,420); noise(.08,.26*v,900); }
-  _bt.set(a.pos.x-q.x*a.r,a.pos.y+.35,a.pos.z-q.z*a.r); burst(_bt,0xffffff,7,3.4,.13,.35,3); if(G.set.gfx>0) burst(_bt,0xcfd8dc,3,1.6,.34,.5,-.6,null,1); }
-function padCheck(a){ if(!a.ground||a.pos.y>.2) return false; for(const p of W.pads){ const dx=a.pos.x-p.x, dz=a.pos.z-p.z; if(dx*dx+dz*dz<1.15){ a.vel.y=p.p; a.ground=false; a.jumps=1; if(a===P||volAt(a.pos)>.4) SFX.pad(); return true; } } return false; }
+  _bt.set(a.pos.x-q.x*a.r,a.pos.y+.35,a.pos.z-q.z*a.r); burst(_bt,0xffffff,7,3.4,.13,.35,3); if(G.set.gfx>0) burst(_bt,0xcfd8dc,3,1.6,.34,.5,-.6,null,1); if(v>.04) stepFx(_bt.x+q.x*.04,_bt.y+.2,_bt.z+q.z*.04,2,q.x,q.z); }
+function padCheck(a){ if(!a.ground||a.pos.y>.2) return false; for(const p of W.pads){ const dx=a.pos.x-p.x, dz=a.pos.z-p.z; if(dx*dx+dz*dz<1.15){ a.vel.y=p.p; a.ground=false; a.jumps=1; if(a===P||volAt(a.pos)>.4) SFX.pad(); if(a===P||volAt(a.pos)>.1) stepFx(p.x,.06,p.z,1); return true; } } return false; }
 
 /* 온라인 상대: 받은 위치로 부드럽게 따라감 */
 function updateRemote(a,dt){ if(a.inv>0) a.inv-=dt; const k=1-Math.exp(-14*dt), ox=a.pos.x, oz=a.pos.z; a.pos.x+=(a.tx-a.pos.x)*k; a.pos.y+=(a.ty-a.pos.y)*k; a.pos.z+=(a.tz-a.pos.z)*k;
