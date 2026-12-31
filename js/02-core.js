@@ -124,18 +124,34 @@ function addBox(x,y,z,w,h,d,col){ W.boxes.push({x0:x-w/2,x1:x+w/2,y0:y,y1:y+h,z0
 function addMov(x,z,w,d,lo,hi,per,ph,col){ const me=addBox(x,0,z,w,hi,d,col), b=W.boxes[W.boxes.length-1];
   const rim=new THREE.Mesh(UNIT,matB(0xffd600)); rim.scale.set(w+.06,.14,d+.06); rim.position.set(x,0,z);
   const k=new THREE.Mesh(UNIT,matB(0x263238)); k.scale.set(w+.07,.1,d+.07); k.position.set(x,0,z); worldG.add(rim,k);
-  W.mov.push({b,me,rim,k,lo,hi,per,ph,dy:0}); }
+  const ar=movArrow([[w/2+.04,0,1,0],[-w/2-.04,0,1,0],[0,d/2+.04,0,1],[0,-d/2-.04,0,1]],0); worldG.add(ar);
+  W.mov.push({b,me,rim,k,lo,hi,per,ph,dy:0,ar}); }
+/* 「곧 움직여요」 빛 화살표(v47): 기둥은 네 옆면 위에 ▲/▼, 발판은 윗면·밑면·옆면에 가는 쪽 ▶. 화살표들을 한 덩어리로(그리기 1번).
+   f: [옆 x, 옆 z, 면 방향 x, 면 방향 z] — 기둥은 위를 가리키는 세운 세모, flat=1 이면 발판(+x 를 가리킴) */
+function movArrow(f,flat,L,Wd){ const v=[], P=(a,b,c)=>v.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);
+  if(!flat) for(const q of f){ const tx=q[3], tz=-q[2], s=.26; P([q[0],.34,q[1]],[q[0]-tx*s,-.12,q[1]-tz*s],[q[0]+tx*s,-.12,q[1]+tz*s]); P([q[0]-tx*s*.7,-.46,q[1]-tz*s*.7],[q[0]+tx*s*.7,-.46,q[1]+tz*s*.7],[q[0],-.2,q[1]]); }
+  else { const a=Math.min(L*.32,1.1), b=Math.min(Wd*.26,.75), z=Wd/2+.03; for(const y of [.43,-.03]) P([a,y,0],[-a*.55,y,b],[-a*.55,y,-b]);
+    for(const sz of [z,-z]) P([a*.8,.2,sz],[-a*.4,.37,sz],[-a*.4,.03,sz]); }
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(v,3));
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffea00,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false})); m.userData.own=1; m.renderOrder=2; return m; }
+/* 화살표 깜빡: s 는 sin 값, k 는 끝에서 멈추는 문턱. 멈춘 동안은 다음에 갈 쪽을 진하게 깜빡(곧 떠날수록 빠르게), 움직이는 동안은 가는 쪽을 흐리게 */
+function arrowFx(ar,s,c,k){ const stop=Math.abs(s)>=k, dir=stop?-Math.sign(s):Math.sign(c)||1, t=Date.now()/1000;
+  if(stop){ const go=Math.sign(c)!==Math.sign(s), on=Math.sin(t*(go?24:11))>0; ar.material.opacity=on?.95:.28; ar.material.color.setHex(go&&on?0xffffff:0xffea00); }
+  else { ar.material.opacity=.32; ar.material.color.setHex(0xffea00); } return dir; }
 function movTop(m){ const p=((Date.now()/1000/m.per+m.ph)%1+1)%1; return m.lo+(m.hi-m.lo)*clamp(Math.sin(p*Math.PI*2)*.8+.5,0,1); }
 /* 옆으로 오가는 발판(v44): 공중에 뜬 판이 (x,z) 를 가운데로 ±(ax,az) 만큼 오감 — 시계로 계산해서 온라인도 같음. 끝에서 잠깐 멈춤(올라타기 쉽게).
    처음엔 지나가는 길 전체를 상자로 넣어서 소품이 그 밑에 안 생기게 하고, 첫 updateMov 에서 진짜 크기로 */
 function addSlide(x,z,ax,az,y,w,d,per,ph,col){ const me=addBox(x,y,z,w,.4,d,col), b=W.boxes[W.boxes.length-1];
   b.x0=x-Math.abs(ax)-w/2; b.x1=x+Math.abs(ax)+w/2; b.z0=z-Math.abs(az)-d/2; b.z1=z+Math.abs(az)+d/2;
   const rim=new THREE.Mesh(UNIT,matB(0xffd600)); rim.scale.set(w+.08,.14,d+.08); rim.position.set(x,y+.2,z); worldG.add(rim);
-  W.sl.push({b,me,rim,x,z,ax,az,y,w,d,per,ph,cx:x,cz:z}); }
+  const ox=Math.abs(ax)>=Math.abs(az), ar=movArrow(0,1,ox?w:d,ox?d:w); ar.position.set(x,y,z); worldG.add(ar);
+  W.sl.push({b,me,rim,x,z,ax,az,y,w,d,per,ph,cx:x,cz:z,ar,an:Math.atan2(-az,ax)}); }
 function slSide(m){ const p=((Date.now()/1000/m.per+m.ph)%1+1)%1; return clamp(Math.sin(p*Math.PI*2)*1.3,-1,1); }
-function updateMov(){ for(const m of W.mov){ const y=movTop(m); m.dy=y-m.b.y1; m.b.y1=y; m.me.position.y=y-m.hi/2; m.rim.position.y=y-.07; m.k.position.y=y-.24; }
+function updateMov(){ for(const m of W.mov){ const y=movTop(m); m.dy=y-m.b.y1; m.b.y1=y; m.me.position.y=y-m.hi/2; m.rim.position.y=y-.07; m.k.position.y=y-.24;
+    const a=((Date.now()/1000/m.per+m.ph)%1+1)%1*Math.PI*2, dir=arrowFx(m.ar,Math.sin(a),Math.cos(a),.625); m.ar.scale.y=dir; m.ar.position.set(m.b.x0/2+m.b.x1/2,y+.45,m.b.z0/2+m.b.z1/2); }
   for(const m of W.sl){ const s=slSide(m), b=m.b; m.cx=m.x+m.ax*s; m.cz=m.z+m.az*s; b.x0=m.cx-m.w/2; b.x1=m.cx+m.w/2; b.z0=m.cz-m.d/2; b.z1=m.cz+m.d/2;
-    m.me.position.x=m.rim.position.x=m.cx; m.me.position.z=m.rim.position.z=m.cz; } }
+    m.me.position.x=m.rim.position.x=m.ar.position.x=m.cx; m.me.position.z=m.rim.position.z=m.ar.position.z=m.cz;
+    const a=((Date.now()/1000/m.per+m.ph)%1+1)%1*Math.PI*2, dir=arrowFx(m.ar,Math.sin(a),Math.cos(a),1/1.3); m.ar.rotation.y=m.an+(dir<0?Math.PI:0); } }
 /* 빛기둥(v20): 점프대 · 강화 아이템 위에 서는 은은한 빛 */
 let PILG; const PILM = {};
 function pillarGeo(){ return PILG||(PILG=new THREE.CylinderGeometry(.8,.8,3.3,16,1,true)); }
