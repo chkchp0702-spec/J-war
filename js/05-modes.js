@@ -13,7 +13,7 @@ function botSkill(){ return clamp([.18,.42,.68][G.set.diff]+tierIdx(G.rw)*.045,.
 function grant(keys,xp){ const lv0=lvOf(G.xp); G.xp+=xp; const lv1=lvOf(G.xp), bonus=lv1>lv0?KEY_LV*(lv1-lv0):0; G.keys+=keys+bonus; save(); return {keys,xp,lvUp:lv1>lv0?lv1:0,bonus}; }
 
 /* ---------- 공통 ---------- */
-function beginMatch(type,map){ clearActors(); clearFX(); buildMap(map); Object.assign(M,{active:true,paused:false,type,map,t:0,kills:0,hs:0,freeze:0,botDmg:1,phase:"play",pt:0,pwT:9,fb:0,md:0,lastBy:null,lastT:null,lastW:"",champ:null,party:false,mut:null,mutLast:""}); WOW.reset();
+function beginMatch(type,map){ clearActors(); clearFX(); buildMap(map); setTimeout(()=>{ try{ if(!PTI) ptInit(); renderer.compile(scene,camera); }catch(e){} },0); Object.assign(M,{active:true,paused:false,type,map,t:0,kills:0,hs:0,freeze:0,botDmg:1,phase:"play",pt:0,pwT:9,fb:0,md:0,lastBy:null,lastT:null,lastW:"",champ:null,party:false,mut:null,mutLast:""}); WOW.reset();
   resetInput(); UI.mp(0,0); UI.showGame(); }
 function stopMatch(){ WOW.reset(); M.active=false; M.paused=false; M.phase=""; resetInput(); if(document.exitPointerLock) document.exitPointerLock(); }
 function onKillCommon(t,by,info){ const first=!M.fb; M.fb=1; if(by&&by!==t&&by.team!==t.team) by.rk=(by.rk||0)+1; M.lastBy=by; M.lastT=t; M.lastW=info.w||""; M.lastKt=M.t; { const fc=x=>x===P?"y":(P&&x.team===P.team?"l":"r"); UI.feed(by?by.name:"",t.name,info.w&&WEAPONS[info.w]?WEAPONS[info.w].ic:"💥",by===P||t===P,by?fc(by):"",fc(t)); }

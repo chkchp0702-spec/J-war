@@ -135,14 +135,16 @@ WOW.lobby=function(dt,now){ let a=WOW.lb; if(a&&ACT.indexOf(a)<0) a=WOW.lb=null;
   camera.position.copy(_wo).addScaledVector(_wd,d); camera.lookAt(a.pos.x+.42*d/D,1.12,a.pos.z); };
 
 /* ---------- 하늘 장식: 풍선(낮 맵) · 빌딩 숲(네온 도시) · 별똥별(밤 맵) ---------- */
-let BALG, WINTEX;
+let BALG, WINTEX; const BALM = {};
 function winMats(){ if(WINTEX) return WINTEX; WINTEX=[]; for(let k=0;k<3;k++){ const c=document.createElement("canvas"); c.width=64; c.height=128; const x=c.getContext("2d"); x.fillStyle="#0b0920"; x.fillRect(0,0,64,128);
     const cs=[["#00e5ff","#18ffff"],["#ff4fa3","#ffd740"],["#b388ff","#69f0ae"]][k]; for(let r=0;r<14;r++) for(let q=0;q<6;q++){ if(Math.random()<.45) continue; x.fillStyle=Math.random()<.75?cs[0]:cs[1]; x.globalAlpha=rnd(.45,1); x.fillRect(4+q*10,5+r*9,6,5); }
     x.globalAlpha=1; x.fillStyle=cs[0]; x.fillRect(0,0,64,2); WINTEX.push(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)})); } return WINTEX; }
 WOW.deco=function(m){ WOW.bal=[]; WOW.ss=null; WOW.tp=null; WOW.wxMake(m); if(!(G.set.gfx>0)) return; const S=m.S;
   if(W.key==="neon"){ const ms=winMats(); for(let i=0;i<26;i++){ const a=i/26*6.283+rnd(-.08,.08), r=S+13+Math.random()*34, h=rnd(12,40), w=rnd(6,12); const me=new THREE.Mesh(UNIT,ms[i%3]); me.scale.set(w,h,w); me.position.set(Math.cos(a)*r,h/2-.5,Math.sin(a)*r); me.rotation.y=-a; worldG.add(me); } }
   if(!m.dark&&W.key!=="desert"){ BALG=BALG||new THREE.SphereGeometry(1,12,10); const cs=[0xff5252,0xffd740,0x40c4ff,0x69f0ae,0xff80ab,0xb388ff];
-    for(let i=0;i<9;i++){ const g=new THREE.Group(), b=new THREE.Mesh(BALG,matB(cs[i%6])); b.scale.set(1.5,1.85,1.5); const st=new THREE.Mesh(UNIT,matB(0xffffff)); st.scale.set(.05,3,.05); st.position.y=-3.2; g.add(b,st);
+    for(let i=0;i<9;i++){ const g=new THREE.Group(), c=cs[i%6]; let bg=BALM[c];
+      if(!bg){ const b=new THREE.Mesh(BALG,matB(c)); b.scale.set(1.5,1.85,1.5); const st=new THREE.Mesh(UNIT,matB(0xffffff)); st.scale.set(.05,3,.05); st.position.y=-3.2; b.updateMatrixWorld(); st.updateMatrixWorld(); bg=BALM[c]=mergeGeo([b,st],0,1); }
+      g.add(new THREE.Mesh(bg,vcMat("B")));
       const o={g,a:i/9*6.283+rnd(-.2,.2),r:S+7+Math.random()*18,y:rnd(9,22),p:rnd(0,6)}; g.position.set(Math.cos(o.a)*o.r,o.y,Math.sin(o.a)*o.r); worldG.add(g); WOW.bal.push(o); } }
   if(m.dark){ const s=new THREE.Mesh(UNIT,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false})); s.userData.own=1; s.scale.set(.5,.5,22); s.visible=false; worldG.add(s); WOW.ss={m:s,t:0,v:V3()}; WOW.ssT=2; } };
 

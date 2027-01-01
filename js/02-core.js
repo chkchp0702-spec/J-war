@@ -21,16 +21,18 @@ function lvOf(xp){ return Math.floor(Math.sqrt(xp/60))+1; }
 function lvXp(lv){ return (lv-1)*(lv-1)*60; }
 
 /* ---------- 소리 (파일 없이 직접 만드는 효과음) ---------- */
-const AU = {ctx:null,nb:null,master:null};
+const AU = {ctx:null,nb:null,master:null,w:0,k:0};
 function actx(){ if(!G.set.snd) return null;
   if(!AU.ctx){ const C=window.AudioContext||window.webkitAudioContext; if(!C) return null;
     try{ AU.ctx=new C(); const b=AU.ctx.createBuffer(1,AU.ctx.sampleRate*.5,AU.ctx.sampleRate), d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
       AU.nb=b; AU.master=AU.ctx.createGain(); AU.master.gain.value=.55; AU.master.connect(AU.ctx.destination); }catch(e){ return null; } }
   if(AU.ctx.state==="suspended") AU.ctx.resume(); return AU.ctx; }
-function tone(f,d,type,vol,f2,delay){ const c=actx(); if(!c) return; const t=c.currentTime+(delay||0), o=c.createOscillator(), g=c.createGain();
+/* v48: 0.07초 안에 새 소리는 10개까지만(5대5에서 한꺼번에 쏠 때 소리 만드느라 끊기지 않게). 미리 예약한 음(멜로디)은 그대로 */
+function auOk(){ const n=performance.now(); if(n-AU.w>70){ AU.w=n; AU.k=0; } return ++AU.k<=10; }
+function tone(f,d,type,vol,f2,delay){ if(!delay&&!auOk()) return; const c=actx(); if(!c) return; const t=c.currentTime+(delay||0), o=c.createOscillator(), g=c.createGain();
   o.type=type||"square"; o.frequency.setValueAtTime(f,t); if(f2) o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t+d);
   g.gain.setValueAtTime(vol||.2,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g); g.connect(AU.master); o.start(t); o.stop(t+d+.02); }
-function noise(d,vol,fq,type){ const c=actx(); if(!c) return; const t=c.currentTime, s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain();
+function noise(d,vol,fq,type){ if(!auOk()) return; const c=actx(); if(!c) return; const t=c.currentTime, s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain();
   s.buffer=AU.nb; f.type=type||"lowpass"; f.frequency.value=fq||2000; g.gain.setValueAtTime(vol||.2,t); g.gain.exponentialRampToValueAtTime(.001,t+d);
   s.connect(f); f.connect(g); g.connect(AU.master); s.start(t); s.stop(t+d+.02); }
 function jingle(arr,step,type,vol){ arr.forEach((f,i)=>tone(f,.16,type||"square",vol||.14,0,i*(step||.09))); }
@@ -62,6 +64,71 @@ const SFX = {
 let renderer, scene, camera, vmScene, vmCam, hemi, sun, BOXTEX;
 const worldG = new THREE.Group(), fxG = new THREE.Group(), actG = new THREE.Group();
 const UNIT = new THREE.BoxGeometry(1,1,1);
+/* ===== v48 끊김 줄이기 =====
+   ① bakeBoxes: 상자 여러 개를 꼭짓점 색을 넣은 한 덩어리로(외곽선은 뒤집은 껍데기를 같은 덩어리에 넣음) → 캐릭터 한 마디 = 그리기 1번
+   ② mergeGeo/batchWorld: 맵의 안 움직이는 것들을 재질마다 한 덩어리로
+   ③ QL/qTick: 화면이 느리면 해상도·그림자를 스스로 낮추고, 넉넉하면 다시 올림 */
+const _bc = new THREE.Color(), BAKED = {};
+function bakeBoxes(L,key){ if(key&&BAKED[key]) return BAKED[key];
+  const up=UNIT.attributes.position.array, un=UNIT.attributes.normal.array, ui=UNIT.index.array; let nb=L.length; for(const b of L) if(b[7]) nb++;
+  const pos=new Float32Array(nb*72), nor=new Float32Array(nb*72), col=new Float32Array(nb*72), idx=new Uint16Array(nb*36); let k=0;
+  const put=(w,h,d,x,y,z,c,inv,rz)=>{ _bc.setHex(c); const o=k*72, cs=rz?Math.cos(rz):1, sn=rz?Math.sin(rz):0;
+    for(let i=0;i<24;i++){ const px=up[i*3]*w, py=up[i*3+1]*h, nx=un[i*3], ny=un[i*3+1], s=inv?-1:1;
+      pos[o+i*3]=px*cs-py*sn+x; pos[o+i*3+1]=px*sn+py*cs+y; pos[o+i*3+2]=up[i*3+2]*d+z;
+      nor[o+i*3]=(nx*cs-ny*sn)*s; nor[o+i*3+1]=(nx*sn+ny*cs)*s; nor[o+i*3+2]=un[i*3+2]*s; col[o+i*3]=_bc.r; col[o+i*3+1]=_bc.g; col[o+i*3+2]=_bc.b; }
+    for(let i=0;i<36;i+=3){ idx[k*36+i]=ui[i]+k*24; idx[k*36+i+1]=ui[i+(inv?2:1)]+k*24; idx[k*36+i+2]=ui[i+(inv?1:2)]+k*24; } k++; };
+  for(const b of L){ put(b[0],b[1],b[2],b[3],b[4],b[5],b[6],0,b[8]); if(b[7]) put(b[0]+.05,b[1]+.05,b[2]+.05,b[3],b[4],b[5],0x0d1020,1,b[8]); }
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(pos,3)); g.setAttribute("normal",new THREE.BufferAttribute(nor,3)); g.setAttribute("color",new THREE.BufferAttribute(col,3)); g.setIndex(new THREE.BufferAttribute(idx,1));
+  if(key) BAKED[key]=g; return g; }
+const _mg = new THREE.Vector3(), _mn = new THREE.Matrix3();
+function mergeGeo(items,line,vc){ let nv=0, ni=0; for(const o of items){ const g=o.geometry; nv+=g.attributes.position.count; ni+=g.index?g.index.count:g.attributes.position.count; }
+  const pos=new Float32Array(nv*3), nor=line?null:new Float32Array(nv*3), uv=line?null:new Float32Array(nv*2), col=vc?new Float32Array(nv*3):null, idx=line?null:new (nv>65535?Uint32Array:Uint16Array)(ni); let v=0, ii=0;
+  for(const o of items){ const g=o.geometry, p=g.attributes.position, n=g.attributes.normal, u=g.attributes.uv, m=o.matrixWorld; if(nor) _mn.getNormalMatrix(m);
+    if(col){ const c=o.material.color; for(let i=0;i<p.count;i++){ col[(v+i)*3]=c.r; col[(v+i)*3+1]=c.g; col[(v+i)*3+2]=c.b; } }
+    for(let i=0;i<p.count;i++){ _mg.fromBufferAttribute(p,i).applyMatrix4(m); pos[(v+i)*3]=_mg.x; pos[(v+i)*3+1]=_mg.y; pos[(v+i)*3+2]=_mg.z;
+      if(nor){ if(n) _mg.fromBufferAttribute(n,i).applyMatrix3(_mn).normalize(); else _mg.set(0,1,0); nor[(v+i)*3]=_mg.x; nor[(v+i)*3+1]=_mg.y; nor[(v+i)*3+2]=_mg.z; if(u){ uv[(v+i)*2]=u.getX(i); uv[(v+i)*2+1]=u.getY(i); } } }
+    if(idx){ if(g.index){ const a=g.index.array; for(let i=0;i<a.length;i++) idx[ii++]=a[i]+v; } else for(let i=0;i<p.count;i++) idx[ii++]=v+i; } v+=p.count; }
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(pos,3)); if(nor){ g.setAttribute("normal",new THREE.BufferAttribute(nor,3)); g.setAttribute("uv",new THREE.BufferAttribute(uv,2)); g.setIndex(new THREE.BufferAttribute(idx,1)); } if(col) g.setAttribute("color",new THREE.BufferAttribute(col,3)); return g; }
+/* 색만 다른 재질은 꼭짓점 색으로 바꿔 한 재질로(L1 무늬 있는 상자 · L0 무늬 없는 소품 · B 빛나는 단색) */
+const VCM = {};
+function vcMat(k){ return VCM[k]||(VCM[k]=k==="B"?new THREE.MeshBasicMaterial({vertexColors:true}):new THREE.MeshLambertMaterial({vertexColors:true,map:k==="L1"?BOXTEX:null})); }
+function vcKind(o){ const m=o.material; if(!o.isMesh||m.transparent||m.vertexColors||m.side!==THREE.FrontSide||!m.fog) return "";
+  if(m.isMeshLambertMaterial&&m.emissive.getHex()===0&&(!m.map||m.map===BOXTEX)) return m.map?"L1":"L0"; if(m.isMeshBasicMaterial&&!m.map) return "B"; return ""; }
+/* 맵을 다 지은 뒤 한 번: 움직이는 것(기둥·발판·점프대 고리·구름·풍선)만 빼고 같은 재질끼리 한 덩어리로. 부딪힘(W.boxes)은 그대로 */
+function batchWorld(){ const skip=new Set(), bins=new Map(), take=[];
+  for(const m of W.mov){ skip.add(m.me); skip.add(m.rim); skip.add(m.k); skip.add(m.ar); } for(const m of W.sl){ skip.add(m.me); skip.add(m.rim); skip.add(m.ar); }
+  for(const p of W.pads) skip.add(p.ring); for(const c of W.spin) skip.add(c); if(typeof WOW!=="undefined"&&WOW.bal) for(const o of WOW.bal) skip.add(o.g);
+  worldG.updateMatrixWorld(true);
+  const walk=o=>{ if(skip.has(o)||!o.visible||o.userData.own===1||o.userData.own===3||o.userData.own===4||o.isSprite||o.isPoints) return;
+    if((o.isMesh||o.isLineSegments)&&!Array.isArray(o.material)){ const vk=vcKind(o), k=(vk||o.material.uuid)+(o.isMesh?"m":"l")+(o.castShadow?1:0)+(o.receiveShadow?1:0)+o.renderOrder; let b=bins.get(k); if(!b) bins.set(k,b={it:[],vk}); b.it.push(o); }
+    for(const c of o.children) walk(c); };
+  for(const c of worldG.children) walk(c);
+  for(const b of bins.values()){ if(b.it.length<2) continue; const f=b.it[0], line=!f.isMesh, g=mergeGeo(b.it,line,!!b.vk), me=line?new THREE.LineSegments(g,f.material):new THREE.Mesh(g,b.vk?vcMat(b.vk):f.material);
+    me.castShadow=f.castShadow; me.receiveShadow=f.receiveShadow; me.renderOrder=f.renderOrder; me.userData.own=4; me.matrixAutoUpdate=false; take.push(me);
+    for(const o of b.it){ o.userData.gone=1; if(o.userData.own===2||o.geometry.type==="EdgesGeometry") o.geometry.dispose(); } }
+  /* 합쳐진 원본 빼기: 자식(모서리 선)이 남아 있으면 부모째 지우지 않게 자식부터 */
+  const strip=o=>{ for(let i=o.children.length-1;i>=0;i--){ const c=o.children[i]; if(skip.has(c)) continue; strip(c); if(c.userData.gone&&!c.children.length) o.remove(c); else if(c.isGroup&&!c.children.length&&!skip.has(c)) o.remove(c); } };
+  strip(worldG); for(const me of take) worldG.add(me); QL.shN=3; }
+/* 품질 단계 3(가장 선명) ~ 0(가장 가벼움). 해상도 배율과 캐릭터 진짜 그림자만 바꿈 — 맵 그림자·외곽선·효과는 그대로 */
+const QL = {lv:2,max:3,t:0,n:0,good:0,upAt:-99,ups:0,pf:0,nf:0,off:0,shN:3,fr:0,pr:[1,1.25,1.5,2],prL:[.8,.9,1,1.25],shAv:false};
+function qPr(){ const hi=G.set.gfx>0; return Math.min(window.devicePixelRatio||1,(hi?QL.pr:QL.prL)[QL.lv]); }
+function setQ(lv,quiet){ lv=clamp(lv,0,QL.max); QL.lv=lv; QL.shAv=G.set.gfx>0&&lv>=3; if(!renderer) return;
+  if(Math.abs(renderer.getPixelRatio()-qPr())>.01){ renderer.setPixelRatio(qPr()); resize(); }
+  renderer.shadowMap.autoUpdate=QL.shAv; QL.shN=3; for(const a of ACT) if(a.av) avShadow(a.av);
+  if(!quiet){ try{ localStorage.setItem("jwar-q",JSON.stringify({lv,g:G.set.gfx?1:0})); }catch(e){} } }
+function qLoad(){ try{ const q=JSON.parse(localStorage.getItem("jwar-q")||"null"); if(q&&q.g===(G.set.gfx?1:0)&&q.lv>=0&&q.lv<=3) QL.lv=q.lv|0; }catch(e){} }
+/* 1.5초쯤(90프레임)마다 평균 빠르기를 봄: 느리면 한 단계 내리고, 12초쯤 계속 넉넉하면 한 단계 올림(올렸다가 바로 느려지면 그 단계는 다시 안 올림). 처음엔 2단계에서 시작 */
+function qTick(raw){ QL.fr++;
+  if(renderer.shadowMap.enabled&&!QL.shAv){ if(QL.shN>0){ QL.shN--; renderer.shadowMap.needsUpdate=true; } else if((W.mov.length||W.sl.length)&&QL.fr%3===0) renderer.shadowMap.needsUpdate=true; }
+  if(!M.active||M.paused||M.t<2.5||raw>.25||raw<=0||document.hidden){ QL.t=0; QL.n=0; return; }
+  QL.t+=raw; if(++QL.n<90) return; const fps=QL.n/QL.t, now=performance.now()/1000; QL.t=0; QL.n=0;
+  if(QL.off) return;
+  if(fps<(QL.lv>=2?52:46)&&QL.lv>0){ if(now-QL.upAt<8) QL.max=QL.lv-1; QL.good=0;
+    /* 낮춰도 빨라지지 않으면(절전 모드처럼 기기가 30으로 묶어 둔 경우) 더 흐리게 하지 않고 그 단계에서 멈춤 */
+    if(QL.pf&&fps<QL.pf*1.08){ QL.off=1; return; }
+    QL.pf=fps; setQ(QL.lv-1); }
+  else if(fps>57.5&&QL.lv<QL.max){ if(++QL.good>=8&&QL.ups<3){ QL.good=0; QL.ups++; QL.upAt=now; QL.pf=0; QL.nf=0; setQ(QL.lv+1); } }
+  else { QL.good=0; if(fps>=55){ QL.pf=0; QL.nf=0; } } }
 const MATS = {};
 function mat(col,tex,glow){ const k=col+"|"+(tex?1:0)+"|"+(glow||0); if(MATS[k]) return MATS[k];
   const m=new THREE.MeshLambertMaterial({color:col,map:tex?BOXTEX:null}); if(glow){ m.emissive=new THREE.Color(col); m.emissiveIntensity=glow; } return MATS[k]=m; }
@@ -81,7 +148,8 @@ function makeBoxTex(){ const c=document.createElement("canvas"), N=256; c.width=
   x.strokeStyle="rgba(0,0,0,.28)"; x.lineWidth=7; x.strokeRect(0,0,N,N); x.strokeStyle="rgba(255,255,255,.7)"; x.lineWidth=3; x.beginPath(); x.moveTo(9,9); x.lineTo(N-9,9); x.moveTo(9,9); x.lineTo(9,N-9); x.stroke();
   [[22,22],[N-22,22],[22,N-22],[N-22,N-22]].forEach(p=>{ x.fillStyle="rgba(0,0,0,.22)"; x.beginPath(); x.arc(p[0],p[1],6,0,7); x.fill(); x.fillStyle="rgba(255,255,255,.55)"; x.beginPath(); x.arc(p[0]-1.5,p[1]-1.5,2.4,0,7); x.fill(); });   /* 반짝 나사 */
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; return t; }
-function baseFov(){ return clamp(2*Math.atan(1.09/(innerWidth/innerHeight))*57.2958,48,70); }
+let VW = innerWidth, VH = innerHeight;   /* v48: 화면 크기는 바뀔 때만 읽음(프레임마다 읽으면 느린 기기가 있음) */
+function baseFov(){ return clamp(2*Math.atan(1.09/(VW/VH))*57.2958,48,70); }
 function makeFloorTex(c1,c2,S,dark){ const N=1024, c=document.createElement("canvas"); c.width=c.height=N; const x=c.getContext("2d"), W2=2*S+2, k=N/W2, t=2*k, off=k, hx=v=>"#"+v.toString(16).padStart(6,"0");
   x.fillStyle=hx(c1); x.fillRect(0,0,N,N); x.fillStyle=hx(c2); for(let i=-1;i<W2/2+1;i++) for(let j=-1;j<W2/2+1;j++){ if((i+j)&1) continue; x.fillRect(i*t+off,j*t+off,t,t); }
   x.strokeStyle=dark?"rgba(0,229,255,.35)":"rgba(0,0,0,.10)"; x.lineWidth=dark?2:1.5; for(let i=0;i<=W2/2+1;i++){ const p=i*t+off; x.beginPath(); x.moveTo(p,0); x.lineTo(p,N); x.moveTo(0,p); x.lineTo(N,p); x.stroke(); }
@@ -102,15 +170,15 @@ const OUTM = new THREE.MeshBasicMaterial({color:0x0d1020,side:THREE.BackSide}); 
 let ML;
 function initGL(){
   renderer=new THREE.WebGLRenderer({canvas:$("gl"),antialias:G.set.gfx>0,powerPreference:"high-performance"});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,G.set.gfx>0?2:1.25)); renderer.autoClear=false;
+  qLoad(); renderer.setPixelRatio(qPr()); renderer.autoClear=false;
   scene=new THREE.Scene(); camera=new THREE.PerspectiveCamera(75,1,.08,320); camera.rotation.order="YXZ";
   vmScene=new THREE.Scene(); vmCam=new THREE.PerspectiveCamera(58,1,.01,10);
   vmScene.add(new THREE.AmbientLight(0xffffff,.75)); const l=new THREE.DirectionalLight(0xffffff,.7); l.position.set(1,2,1.5); vmScene.add(l);
   hemi=new THREE.HemisphereLight(0xffffff,0x8899aa,.85); sun=new THREE.DirectionalLight(0xffffff,.65); sun.position.set(30,50,20); scene.add(hemi,sun);
-  if(G.set.gfx>0){ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); const sc=sun.shadow.camera; sc.left=sc.bottom=-36; sc.right=sc.top=36; sc.near=5; sc.far=130; sun.shadow.bias=-.0012; sun.shadow.normalBias=.03; }
+  if(G.set.gfx>0){ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); const sc=sun.shadow.camera; sc.left=sc.bottom=-36; sc.right=sc.top=36; sc.near=5; sc.far=130; sun.shadow.bias=-.0012; sun.shadow.normalBias=.03; }
   ML=new THREE.PointLight(0xffd27a,0,18); scene.add(ML);
-  scene.add(worldG,actG,fxG); BOXTEX=makeBoxTex(); resize(); addEventListener("resize",resize); addEventListener("orientationchange",()=>setTimeout(resize,300)); }
-function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=vmCam.aspect=w/h; camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); }
+  scene.add(worldG,actG,fxG); BOXTEX=makeBoxTex(); resize(); setQ(QL.lv,1); addEventListener("resize",resize); addEventListener("orientationchange",()=>setTimeout(resize,300)); }
+function resize(){ const w=VW=innerWidth,h=VH=innerHeight; renderer.setSize(w,h,false); camera.aspect=vmCam.aspect=w/h; camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); }
 
 /* ---------- 맵 ---------- */
 const W = {key:"",boxes:[],pads:[],S:24,grav:24,grid:null,gn:0,spin:[],mov:[],sl:[]};
@@ -162,7 +230,7 @@ function addPad(x,z,p){ const g=new THREE.Group(); g.position.set(x,0,z);
   const r=new THREE.Mesh(new THREE.TorusGeometry(.8,.06,6,20),matB(0xffffff)); r.rotation.x=Math.PI/2; r.position.y=.3;
   g.add(a,b,r); if(G.set.gfx>0){ const pl=new THREE.Mesh(pillarGeo(),pillarMat(0xffea00)); pl.position.y=1.75; g.add(pl); } worldG.add(g); W.pads.push({x,z,p,ring:r}); }
 function buildMap(key){ const m=MAPS[key]; W.key=key;
-  while(worldG.children.length){ const c=worldG.children.pop(); if(c.userData.own===1){ c.geometry.dispose(); if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===3){ if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===2){ c.geometry.dispose(); c.children.forEach(k=>k.geometry&&k.geometry.dispose()); } }
+  while(worldG.children.length){ const c=worldG.children.pop(); if(c.userData.own===1){ c.geometry.dispose(); if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===3){ if(c.material.map) c.material.map.dispose(); c.material.dispose(); } else if(c.userData.own===2){ c.geometry.dispose(); c.children.forEach(k=>k.geometry&&k.geometry.dispose()); } else if(c.userData.own===4) c.geometry.dispose(); }
   W.boxes=[]; W.pads=[]; W.spin=[]; W.mov=[]; W.sl=[]; W.S=m.S; W.grav=m.grav;
   const top=new THREE.Color(m.dark?0x02030c:m.sky).multiplyScalar(m.dark?1:.6), hor=new THREE.Color(m.dark?0x3a1f7a:0xffffff).lerp(new THREE.Color(m.sky),m.dark?0:.4);
   scene.background=hor.clone(); scene.fog=new THREE.Fog(hor.getHex(),m.fog[1],m.fog[2]); hemi.intensity=.68*m.light; sun.intensity=.9*m.light;
@@ -174,7 +242,7 @@ function buildMap(key){ const m=MAPS[key]; W.key=key;
   buildProps(m);
   addBox(0,0,S+.5,2*S+2,7,1,m.wall); addBox(0,0,-S-.5,2*S+2,7,1,m.wall); addBox(S+.5,0,0,1,7,2*S,m.wall); addBox(-S-.5,0,0,1,7,2*S,m.wall);
   { const ac=matB(m.dark?0x00e5ff:0xffffff), ac2=matB(m.dark?0xff4081:0xffc107); [[0,S-.04,2*S,.06],[0,-S+.04,2*S,.06],[S-.04,0,.06,2*S],[-S+.04,0,.06,2*S]].forEach(p=>{ const a=new THREE.Mesh(UNIT,ac); a.scale.set(p[2],.22,p[3]); a.position.set(p[0],3.2,p[1]); const b=new THREE.Mesh(UNIT,ac2); b.scale.set(p[2],.5,p[3]); b.position.set(p[0],.25,p[1]); worldG.add(a,b); }); }
-  buildGrid(); buildDeco(m); buildFar(m,hor); WOW.deco(m); }
+  buildGrid(); buildDeco(m); buildFar(m,hor); WOW.deco(m); batchWorld(); }
 /* 맵 소품(v9): 벽 가까운 정해진 자리에만 세운다 — 친구와 대결에서도 모두 같은 곳. 부딪히고 뒤에 숨을 수 있다 */
 let PG;
 const PROPS = {
@@ -327,10 +395,15 @@ function laserFlare(pos,hue,big){ let f=FX.lf.find(x=>x.t<=0);
   f.m.material.color.setHSL(hue,1,.7); f.m.position.copy(pos); f.m.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3)); f.s=big?.55:.32; f.t=.18; f.m.visible=true;
   if(G.set.gfx>0){ _c1.setHSL(hue,1,.65); burst(pos,_c1.getHex(),big?6:4,6,.06,.3,4); burst(pos,0xffffff,2,4,.05,.2,2); } }
 const _c1 = new THREE.Color();
-function burst(pos,col,n,spd,size,life,grav,dir,gr){ for(let i=0;i<n;i++){ let p=FX.pt.find(x=>x.t<=0);
-    if(!p){ if(FX.pt.length>150) return; const m=new THREE.Mesh(UNIT,matB(col)); fxG.add(m); p={m,v:V3(),t:0,life:1,g:0,s:.1}; FX.pt.push(p); }
-    p.m.material=gr?matS(col):matB(col); p.m.position.copy(pos); p.v.set(rnd(-1,1),rnd(-.3,1.2),rnd(-1,1)).normalize().multiplyScalar(spd*rnd(.4,1)); if(dir) p.v.addScaledVector(dir,spd*.9); p.gr=gr||0; p.s=size||.1; p.g=grav==null?12:grav; p.life=p.t=(life||.5)*rnd(.6,1); p.m.visible=true; p.m.rotation.set(rnd(0,3),rnd(0,3),0); } }
-function boomFx(pos,r,col){ const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:col||0xffa726,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})); m.position.copy(pos); fxG.add(m); FX.ex.push({m,t:.35,r});
+/* v48: 입자 150개를 상자 하나씩 그리던 것을 묶음 2개(불투명·연기)로 — 그리기 150번 → 2번 */
+const PTN = 150, _pdm = new THREE.Object3D(); let PTI = null;
+function ptInit(){ const mk=m=>{ const im=new THREE.InstancedMesh(UNIT,m,PTN); im.frustumCulled=false; im.count=0; for(let i=0;i<PTN;i++) im.setColorAt(i,_c1.setHex(0xffffff)); fxG.add(im); return im; };
+  PTI=[mk(new THREE.MeshBasicMaterial({color:0xffffff})),mk(new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false}))]; }
+function burst(pos,col,n,spd,size,life,grav,dir,gr){ for(let i=0;i<n;i++){ let p=null; for(let j=0;j<FX.pt.length;j++) if(FX.pt[j].t<=0){ p=FX.pt[j]; break; }
+    if(!p){ if(FX.pt.length>=PTN) return; p={p:V3(),v:V3(),t:0,life:1,g:0,s:.1,rx:0,ry:0,c:0}; FX.pt.push(p); }
+    p.c=col; p.p.copy(pos); p.v.set(rnd(-1,1),rnd(-.3,1.2),rnd(-1,1)).normalize().multiplyScalar(spd*rnd(.4,1)); if(dir) p.v.addScaledVector(dir,spd*.9); p.gr=gr||0; p.s=size||.1; p.g=grav==null?12:grav; p.life=p.t=(life||.5)*rnd(.6,1); p.rx=rnd(0,3); p.ry=rnd(0,3); } }
+let BOOMG = null;
+function boomFx(pos,r,col){ const m=new THREE.Mesh(BOOMG||(BOOMG=new THREE.SphereGeometry(1,12,8)),new THREE.MeshBasicMaterial({color:col||0xffa726,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})); m.position.copy(pos); fxG.add(m); FX.ex.push({m,t:.35,r,keep:1});
   burst(pos,0xffca28,14,9,.22,.6,10);
   if(G.set.gfx>0){ burst(pos,0xfff3c0,6,13,.1,.35,6); burst(pos,0x8a8a8a,6,4.5,.5,1.1,-1.6,null,1); burst(pos,0x555555,4,3,.4,1.3,-1.1,null,1);
     const g=new THREE.Mesh(RINGG,new THREE.MeshBasicMaterial({color:0xffe0b2,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})); g.rotation.x=-Math.PI/2; g.position.set(pos.x,Math.max(.06,pos.y-.3),pos.z); fxG.add(g); FX.ex.push({m:g,t:.35,r:r*1.5,keep:1}); }
@@ -363,7 +436,7 @@ function floatText(pos,txt,col,size,life,cls){ let f=FX.fl.find(x=>x.t<=0);
   f.el.textContent=txt; f.el.style.color=col||"#fff"; f.el.style.fontSize=(size||18)+"px"; f.p.copy(pos); f.p.x+=rnd(-.25,.25); f.life=f.t=life||.8; f.ox=0; f.vx=cls?rnd(-46,46):0;
   if(f.cls!==(cls||"")||cls){ f.el.className=""; if(cls){ void f.el.offsetWidth; f.el.className=cls; } f.cls=cls||""; }   /* 피해 숫자: 톡 튀어나오는 움직임을 다시 시작 */
   f.el.style.display="block"; }
-function toScreen(v,out){ _v3.copy(v).project(camera); out.ok=_v3.z<1&&_v3.z>-1; out.x=(_v3.x*.5+.5)*innerWidth; out.y=(-_v3.y*.5+.5)*innerHeight; return out; }
+function toScreen(v,out){ _v3.copy(v).project(camera); out.ok=_v3.z<1&&_v3.z>-1; out.x=(_v3.x*.5+.5)*VW; out.y=(-_v3.y*.5+.5)*VH; return out; }
 const _sc = {x:0,y:0,ok:false};
 function updateFX(dt,time){
   for(const t of FX.tr){ if(t.t<=0) continue; t.t-=dt; if(t.t<=0){ t.m.visible=false; continue; } t.m.material.opacity=t.t/t.life; }
@@ -371,7 +444,11 @@ function updateFX(dt,time){
     b.ms[0].scale.x=b.ms[0].scale.y=b.w*.38*(.4+.6*q); b.ms[1].scale.x=b.ms[1].scale.y=b.w*fl*(.5+.5*q); b.ms[2].scale.x=b.ms[2].scale.y=b.w*2.6*(1.3-.3*q);
     b.ms[0].material.opacity=Math.min(1,q*1.6); b.ms[1].material.opacity=.85*q; b.ms[2].material.opacity=.22*q*q; }
   for(const f of FX.lf){ if(f.t<=0) continue; f.t-=dt; if(f.t<=0){ f.m.visible=false; continue; } const q=f.t/.18; f.m.scale.setScalar(f.s*(1.4-q)); f.m.rotation.y+=dt*12; f.m.material.opacity=q; }
-  for(const p of FX.pt){ if(p.t<=0) continue; p.t-=dt; if(p.t<=0){ p.m.visible=false; continue; } p.v.y-=p.g*dt; p.m.position.addScaledVector(p.v,dt); if(p.m.position.y<.03){ p.m.position.y=.03; p.v.y*=-.35; p.v.x*=.6; p.v.z*=.6; } const q=p.t/p.life; if(p.gr){ p.v.multiplyScalar(1-dt*2.2); const s=p.s*Math.min(1,.35+(1-q)*1.6)*Math.min(1,q/.3); p.m.scale.set(s,s,s); } else { const s=p.s*q; p.m.scale.set(s,s,s); } }
+  { if(!PTI) ptInit(); let n0=0, n1=0; const A=PTI[0], B=PTI[1];
+    for(const p of FX.pt){ if(p.t<=0) continue; p.t-=dt; if(p.t<=0) continue; p.v.y-=p.g*dt; p.p.addScaledVector(p.v,dt); if(p.p.y<.03){ p.p.y=.03; p.v.y*=-.35; p.v.x*=.6; p.v.z*=.6; } const q=p.t/p.life; let s;
+      if(p.gr){ p.v.multiplyScalar(1-dt*2.2); s=p.s*Math.min(1,.35+(1-q)*1.6)*Math.min(1,q/.3); } else s=p.s*q;
+      _pdm.position.copy(p.p); _pdm.rotation.set(p.rx,p.ry,0); _pdm.scale.set(s,s,s); _pdm.updateMatrix(); const im=p.gr?B:A, k=p.gr?n1++:n0++; im.setMatrixAt(k,_pdm.matrix); im.setColorAt(k,_c1.setHex(p.c)); }
+    for(const im of PTI){ const n=im===A?n0:n1; if(n||im.count){ im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; } im.count=n; im.visible=n>0; } }
   for(let i=FX.ex.length-1;i>=0;i--){ const e=FX.ex[i]; e.t-=dt; if(e.t<=0){ fxG.remove(e.m); if(!e.keep) e.m.geometry.dispose(); e.m.material.dispose(); FX.ex.splice(i,1); continue; } const k=1-e.t/.35; e.m.scale.setScalar(e.r*(.3+k*.8)); e.m.material.opacity=1-k; }
   for(const k of FX.mk){ if(k.t<=0) continue; k.t-=dt; if(k.t<=0){ k.m.visible=false; continue; } const h=clamp((k.t-4.5)/.5,0,1); k.m.material.color.copy(_cold).lerp(_hot.setHex(k.c),h); k.m.material.opacity=Math.min(.85,k.t/1.2); }
   for(const r of FX.rg){ if(r.t<=0) continue; r.t-=dt; if(r.t<=0){ r.m.visible=false; continue; } const k=1-r.t/r.life, e=1-(1-k)*(1-k); r.m.scale.setScalar(r.s*(.25+.85*e)); r.m.material.opacity=(1-k)*(G.set.gfx>0?.85:.55); }
@@ -381,7 +458,7 @@ function updateFX(dt,time){
   for(const c of W.spin){ c.position.x+=dt*1.2; if(c.position.x>110) c.position.x=-110; }
   if(ML.intensity>0) ML.intensity=Math.max(0,ML.intensity-dt*16);
   if(FX.shake>0) FX.shake=Math.max(0,FX.shake-dt*2.5); }
-function clearFX(){ for(const t of FX.tr){ t.t=0; t.m.visible=false; } for(const b of FX.lz){ b.t=0; b.ms.forEach(m=>m.visible=false); } for(const f of FX.lf){ f.t=0; f.m.visible=false; } for(const p of FX.pt){ p.t=0; p.m.visible=false; } for(const f of FX.fl){ f.t=0; f.el.style.display="none"; } for(const e of FX.ex){ fxG.remove(e.m); } FX.ex.length=0; for(const k of FX.mk){ k.t=0; k.m.visible=false; } FX.shake=0; for(const r of FX.rg){ r.t=0; r.m.visible=false; } WOW.clear(); }
+function clearFX(){ for(const t of FX.tr){ t.t=0; t.m.visible=false; } for(const b of FX.lz){ b.t=0; b.ms.forEach(m=>m.visible=false); } for(const f of FX.lf){ f.t=0; f.m.visible=false; } for(const p of FX.pt) p.t=0; if(PTI) for(const im of PTI){ im.count=0; im.visible=false; } for(const f of FX.fl){ f.t=0; f.el.style.display="none"; } for(const e of FX.ex){ fxG.remove(e.m); e.m.material.dispose(); } FX.ex.length=0; for(const k of FX.mk){ k.t=0; k.m.visible=false; } FX.shake=0; for(const r of FX.rg){ r.t=0; r.m.visible=false; } WOW.clear(); }
 
 let toastT=null;
 function toast(msg,sec){ const t=$("toast"); t.textContent=msg; t.classList.add("s"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("s"),(sec||2.2)*1000); }

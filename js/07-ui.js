@@ -161,7 +161,7 @@ function checkVersion(){ if(!/^https?:/.test(location.protocol)) return; fetch("
 
 /* ---------- 메인 루프 ---------- */
 let lastT = 0;
-function frame(t){ requestAnimationFrame(frame); const now=t/1000; let dt=lastT?Math.min(.05,now-lastT):.016; lastT=now; if(dt<=0) dt=.001;
+function frame(t){ requestAnimationFrame(frame); const now=t/1000, raw=lastT?now-lastT:.016; let dt=Math.min(.05,raw); lastT=now; if(dt<=0) dt=.001; qTick(raw);
   NET.tick(dt);
   if(M.active&&!M.paused){ let gd=dt; if(HS.t>0){ HS.t-=dt; if(M.type!=="online") gd=dt*.1; } gd*=WOW.ts(dt); updateGame(gd); WOW.cam(dt); updateVM(dt); updateFX(dt,now); UI.hud(dt); }
   else if(!M.active){ const a=now*.12, S=W.S; if(UI.pv){ WOW.lobbyHide(); updateAvatar(UI.pv,dt); if(UI.pv.dance) danceCam(UI.pv); else UIA.pvEnd(); } else WOW.lobby(dt,now); { const bf=baseFov(); if(camera.fov!==bf){ camera.fov=bf; camera.updateProjectionMatrix(); } } updateFX(dt,now); VM.g.visible=false; }
